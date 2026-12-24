@@ -79,6 +79,45 @@ test('cadastro recusa conta e categoria de outro usuário ou de tipo incompatív
   assert.deepEqual(params[0],[entry.descricao,entry.valor,entry.data,7,entry.contaId,entry.categoriaId,entry.tipo])
 })
 
+test('listagem usa paginação inteira no SQL e compartilha somente os filtros com a contagem', async () => {
+  const start = '2026-12-01'
+  const end = '2026-12-31'
+  const cases = [
+    [{}, '', [], 1],
+    [{inicio:start}, 'l.data>=?', [start], 1],
+    [{fim:end}, 'l.data<=?', [end], 1],
+    [{contaId:'10'}, '(l.contaId=? OR l.destinoId=?)', [10,10], 1],
+    [{categoriaId:'5'}, 'l.categoriaId=?', [5], 1],
+    [{tipo:'transferencia'}, 'l.tipo=?', ['transferencia'], 1],
+    [{pagina:'2'}, '', [], 2],
+    [{inicio:start,fim:end,contaId:'10',categoriaId:'5',tipo:'despesa',pagina:'3'},
+      'l.data>=? AND l.data<=? AND (l.contaId=? OR l.destinoId=?) AND l.categoriaId=? AND l.tipo=?',
+      [start,end,10,10,5,'despesa'], 3],
+  ] as const
+  for (const [query, clauses, params, page] of cases) {
+    const condition = 'l.usuarioId=? AND l.excluido=FALSE' + (clauses ? ' AND ' + clauses : '')
+    const calls: { sql: string; values: unknown[] }[] = []
+    const items = [{ id: 42 }]
+    const pool = { async execute(sql: string, values: unknown[]) {
+      // O TiDB rejeita parâmetros DOUBLE de execute() nas cláusulas de paginação.
+      if (/LIMIT \? OFFSET \?/i.test(sql) && values.slice(-2).every(value => typeof value === 'number')) {
+        throw Object.assign(new Error('Incorrect arguments to LIMIT'), { errno: 1210, sqlState: 'HY000' })
+      }
+      calls.push({ sql, values })
+      return [calls.length === 1 ? items : [{ total: '40' }]]
+    } } as unknown as Pool
+    const result = await financeStore(pool).entries(7, filtersInput.parse(query))
+    assert.deepEqual(result, { itens: items, total: 40, pagina: page, porPagina: 15 })
+    assert.equal(calls.length, 2)
+    assert.ok(calls[0].sql.trim().endsWith(`WHERE ${condition} ORDER BY l.data DESC,l.id DESC LIMIT 15 OFFSET ${(page-1)*15}`))
+    assert.equal(calls[1].sql, `SELECT COUNT(*) AS total FROM TblLancamento l WHERE ${condition}`)
+    for (const { sql, values } of calls) {
+      assert.deepEqual(values, [7, ...params])
+      assert.equal(sql.match(/\?/g)?.length, values.length)
+    }
+  }
+})
+
 test('seed prevê 500 lançamentos em seis meses com referências estáveis', () => {
   const now = new Date('2026-12-10T12:00:00Z')
   const records = Array.from({length:10},(_,i)=>demoEntries(i,now)).flat()

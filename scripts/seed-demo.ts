@@ -6,33 +6,79 @@ import { databaseEnv, databaseOptions } from '../api/db-config.js'
 import { demoEmail, demoName } from '../api/demo-account.js'
 import { accounts, categories, demoEntries } from './seed-data.js'
 
+const requiredGrants = {
+  TblUsuario: ['SELECT', 'INSERT'], TblConta: ['INSERT'], TblCategoria: ['INSERT'], TblLancamento: ['INSERT'],
+}
+
 async function provision() {
   const args = process.argv.slice(2)
   if (args.length === 0) {
     console.log(`Plano local: criar ${demoEmail} com 3 contas, 8 categorias e 50 movimentações fictícias. Sem conexão ao banco.`)
     return
   }
-  const [confirmation, target] = args
-  if (args.length !== 2 || confirmation !== '--confirmar-producao' || !target?.endsWith('.tidbcloud.com')) {
+  const [confirmation, target, input] = args
+  const createOperator = confirmation === '--confirmar-criacao-operador' && input === '--stdin'
+  const diagnose = confirmation === '--diagnosticar-permissoes' && input === '--stdin'
+  if ((args.length !== 2 && !(args.length === 3 && input === '--stdin'))
+      || (!createOperator && !diagnose && confirmation !== '--confirmar-producao') || !target?.endsWith('.tidbcloud.com')) {
     throw new Error('Confirme a operação e informe o hostname oficial do TiDB Cloud.')
   }
 
-  const env = parseEnv(readFileSync('.env.demo-production', 'utf8'))
+  const env = input === '--stdin' ? JSON.parse(readFileSync(0, 'utf8')) : parseEnv(readFileSync('.env.demo-production', 'utf8'))
   const db = databaseEnv.safeParse(env)
   if (env.NODE_ENV !== 'production' || !db.success || db.data.DB_PROFILE !== 'tidb'
       || db.data.DB_NAME !== 'fintrack' || db.data.DB_HOST !== target
-      || !/^[a-z0-9-]+\.fintrack_(?:api|demo)$/i.test(db.data.DB_USER)) {
+      || !(createOperator ? /^[a-z0-9-]+\.root$/i : /^[a-z0-9-]+\.fintrack_(?:api|demo)$/i).test(db.data.DB_USER)) {
     throw new Error('O destino ou o usuário configurado não corresponde ao FinTrack em produção.')
   }
   const password = env.DEMO_PASSWORD
-  if (!password || password.length < 16 || Buffer.byteLength(password) > 72
-      || password.startsWith('<') || password === env.DB_PASSWORD) {
+  if (!createOperator && !diagnose && (typeof password !== 'string' || password.length < 16 || Buffer.byteLength(password) > 72
+      || password.startsWith('<') || password === env.DB_PASSWORD)) {
     throw new Error('Configure uma senha exclusiva da demonstração, com pelo menos 16 caracteres e até 72 bytes.')
   }
 
-  const hash = await bcrypt.hash(password, 12)
   const connection = await createConnection(databaseOptions(db.data))
   try {
+    if (createOperator) {
+      const operator = `${db.data.DB_USER.split('.')[0]}.fintrack_demo`
+      if (typeof env.OPERATOR_PASSWORD !== 'string' || !/^[a-f0-9]{64}$/.test(env.OPERATOR_PASSWORD)) {
+        throw new Error('Senha do operador inválida.')
+      }
+      // A conta existente causa erro antes de qualquer GRANT ou troca de senha.
+      await connection.query("CREATE USER ?@'%' IDENTIFIED BY ? REQUIRE SSL", [operator, env.OPERATOR_PASSWORD])
+      try {
+        for (const [table, privileges] of Object.entries(requiredGrants)) {
+          await connection.query(`GRANT ${privileges.join(', ')} ON fintrack.${table} TO ?@'%'`, [operator])
+        }
+      } catch {
+        console.error('Operador criado com concessões incompletas. Revise os GRANTs antes de tentar novamente.')
+        process.exitCode = 1
+        return
+      }
+      console.log('Operador restrito criado. Execute o provisionamento em uma etapa separada.')
+      return
+    }
+    {
+      const [rows] = await connection.query<RowDataPacket[]>('SHOW GRANTS')
+      const grants = new Map<string, string[]>()
+      for (const row of rows) {
+        const match = /^GRANT (.+?) ON (.+?) TO /i.exec(String(Object.values(row)[0]))
+        if (match) grants.set(match[2].replaceAll('`', '').toLowerCase(), match[1].toUpperCase().split(/,\s*/))
+      }
+      const missing = Object.entries(requiredGrants).flatMap(([table, privileges]) => privileges
+        .filter(privilege => !grants.get('fintrack.' + table.toLowerCase())?.includes(privilege))
+        .map(privilege => `${privilege} em fintrack.${table}`))
+      if (missing.length) {
+        console.error('Concessões diretas ausentes: ' + missing.join(', '))
+        process.exitCode = 1
+        return
+      }
+    }
+    if (diagnose) {
+      console.log('Concessões diretas para o seed verificadas.')
+      return
+    }
+    const hash = await bcrypt.hash(password, 12)
     await connection.beginTransaction()
     const [[existing]] = await connection.execute<RowDataPacket[]>(
       'SELECT nome, papel, ativo, senhaHash FROM TblUsuario WHERE email = ?', [demoEmail],

@@ -41,13 +41,16 @@ export function financeStore(pool: Pool) {
       const condition = where.join(' AND ')
       const page = filter.pagina ?? 1
       const limit = 15
+      // O mysql2 envia números como DOUBLE em execute(), tipo rejeitado na paginação pelo TiDB.
+      const offset = (page - 1) * limit
+      if (!Number.isSafeInteger(offset) || offset < 0) throw new FinanceError(400, 'Página inválida.')
       const [rows] = await pool.execute<RowDataPacket[]>(`
         SELECT l.id,l.tipo,l.descricao,l.valor,DATE_FORMAT(l.data,'%Y-%m-%d') AS data,
           l.contaId,l.destinoId,l.categoriaId,c.nome AS conta,d.nome AS destino,g.nome AS categoria
         FROM TblLancamento l JOIN TblConta c ON c.usuarioId=l.usuarioId AND c.id=l.contaId
         LEFT JOIN TblConta d ON d.usuarioId=l.usuarioId AND d.id=l.destinoId
         LEFT JOIN TblCategoria g ON g.usuarioId=l.usuarioId AND g.id=l.categoriaId
-        WHERE ${condition} ORDER BY l.data DESC,l.id DESC LIMIT ? OFFSET ?`, [...params,limit,(page-1)*limit])
+        WHERE ${condition} ORDER BY l.data DESC,l.id DESC LIMIT ${limit} OFFSET ${offset}`, params)
       const [[count]] = await pool.execute<RowDataPacket[]>(`SELECT COUNT(*) AS total FROM TblLancamento l WHERE ${condition}`, params)
       return { itens: rows, total: Number(count.total), pagina: page, porPagina: limit }
     },

@@ -64,5 +64,30 @@ test('MySQL local preserva patrimônio e isolamento em transferências concorren
     await assert.rejects(store.deleteEntry(other,page.itens[0].id),{status:404})
     assert.equal((await store.entries(other,{})).total,0)
     assert.equal((await store.accounts(other))[0].saldo,'50.00')
+
+    await store.createCategory(owner,{nome:'Mercado',tipo:'despesa'})
+    const [category] = await store.categories(owner)
+    for (let index = 0; index < 16; index++) {
+      await store.saveEntry(owner,{contaId:source,categoriaId:category.id,tipo:'despesa',
+        descricao:`Compra fictícia ${index}`,valor:'1.00',data:'2026-12-02'})
+    }
+    const first = await store.entries(owner,{})
+    const second = await store.entries(owner,{pagina:2})
+    assert.equal(first.total,19)
+    assert.equal(second.total,19)
+    assert.equal(first.itens.length,15)
+    assert.equal(second.itens.length,4)
+    assert.equal(new Set([...first.itens,...second.itens].map(row=>row.id)).size,19)
+    assert.equal((await store.entries(owner,{inicio:'2026-12-02'})).total,16)
+    assert.equal((await store.entries(owner,{fim:'2026-12-01'})).total,3)
+    assert.equal((await store.entries(owner,{contaId:destination})).total,3)
+    assert.equal((await store.entries(owner,{categoriaId:category.id})).total,16)
+    assert.equal((await store.entries(owner,{tipo:'transferencia'})).total,3)
+    const filtered = await store.entries(owner,{inicio:'2026-12-02',fim:'2026-12-02',contaId:source,
+      categoriaId:category.id,tipo:'despesa',pagina:2})
+    assert.equal(filtered.total,16)
+    assert.equal(filtered.itens.length,1)
+    assert.equal(filtered.itens[0].descricao,'Compra fictícia 0')
+    assert.equal((await store.entries(other,{contaId:source})).total,0)
   } finally { await pool.end() }
 })
