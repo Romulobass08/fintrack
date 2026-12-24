@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import jwt from 'jsonwebtoken'
+import request from 'supertest'
+import type { Pool } from 'mysql2/promise'
+import { createApp } from './app.js'
+import { entryInput, filtersInput, money, transferInput } from './finance-input.js'
+import { FinanceError, financeStore, type FinanceStore } from './finance-store.js'
+import type { Store } from './store.js'
+import { demoEntries } from '../scripts/seed-data.js'
+
+const entry = { contaId:10, categoriaId:1, tipo:'despesa', descricao:'Feira', valor:'10.01', data:'2026-12-10' }
+const transfer = { contaId:10, destinoId:20, descricao:'Reserva', valor:'10.01', data:'2026-12-10',
+  referencia:'67a208ef-4322-4ca1-858a-dedc7d198064' }
+
+test('valores monetários exigem texto decimal exato e lançamentos positivos', () => {
+  for (const value of ['0.01','1.00','999999999999.99']) assert.equal(money.parse(value),value)
+  for (const value of [0.1,'1.2','01.23','-1.00','1e2','1.000','1000000000000.00','1,00','12.00\n']) {
+    assert.equal(money.safeParse(value).success,false)
+  }
+  assert.equal(entryInput.safeParse({...entry,valor:'0.00'}).success,false)
+  assert.equal(entryInput.safeParse({...entry,data:'2026-02-29'}).success,false)
+  assert.equal(entryInput.safeParse({...entry,usuarioId:2}).success,false)
+  assert.equal(filtersInput.safeParse({inicio:'2026-12-10',fim:'2026-12-01'}).success,false)
+  assert.equal(transferInput.safeParse({...transfer,destinoId:10}).success,false)
+})
+
+function simulateDatabase(responses: unknown[]) {
+  const events: string[] = []
+  const params: unknown[][] = []
+  const connection = {
+    async beginTransaction() { events.push('begin') },
+    async execute(sql:string, values:unknown[]) {
+      events.push(sql.trim().split(/\s+/,1)[0])
+      params.push(values)
+      const result = responses.shift()
+      if (result instanceof Error) throw result
+      return [result]
+    },
+    async commit() { events.push('commit') },
+    async rollback() { events.push('rollback') },
+    release() { events.push('release') },
+  }
+  const pool = { async getConnection() { return connection }, execute:connection.execute } as unknown as Pool
+  return { store:financeStore(pool), events, params }
+}
+
+test('transferência grava as duas pontas na mesma operação com referência e proprietário', async () => {
+  const {store,events,params} = simulateDatabase([[{id:10},{id:20}],{affectedRows:1},[{igual:1}]])
+  await store.transfer(7,transfer)
+  assert.deepEqual(events,['begin','SELECT','INSERT','SELECT','commit','release'])
+  assert.deepEqual(params[0],[7,10,20])
+  assert.deepEqual(params[1],[7,10,20,transfer.descricao,'10.01',transfer.data,transfer.referencia])
+})
+
+test('transferência faz rollback para conta alheia, erro SQL ou referência incompatível', async () => {
+  for (const [index,responses] of [[[{id:10}]],[[{id:10},{id:20}],new Error('Banco indisponível')],
+    [[{id:10},{id:20}],{affectedRows:0},[{igual:0}]]].entries()) {
+    const {store,events} = simulateDatabase(responses)
+    await assert.rejects(store.transfer(7,transfer))
+    assert.deepEqual(events.slice(-2),['rollback','release'])
+    assert.ok(!events.includes('commit'))
+    if (index === 0) assert.ok(!events.includes('INSERT'))
+  }
+})
+
+test('edição e exclusão sem registro do proprietário retornam 404', async () => {
+  const {store,params} = simulateDatabase([{affectedRows:0},{affectedRows:0}])
+  await assert.rejects(store.saveEntry(7,entryInput.parse(entry),8),{status:404})
+  await assert.rejects(store.deleteEntry(7,8),{status:404})
+  assert.deepEqual(params[0].slice(-2),[7,8])
+  assert.deepEqual(params[1],[7,8])
+})
+
+test('cadastro recusa conta e categoria de outro usuário ou de tipo incompatível', async () => {
+  const {store,params} = simulateDatabase([{affectedRows:0}])
+  await assert.rejects(store.saveEntry(7,entryInput.parse(entry)),{status:404})
+  assert.deepEqual(params[0],[entry.descricao,entry.valor,entry.data,7,entry.contaId,entry.categoriaId,entry.tipo])
+})
+
+test('seed prevê 500 lançamentos em seis meses com referências estáveis', () => {
+  const now = new Date('2026-12-10T12:00:00Z')
+  const records = Array.from({length:10},(_,i)=>demoEntries(i,now)).flat()
+  assert.equal(records.length,500)
+  assert.equal(new Set(records.map(e=>e.referencia)).size,500)
+  assert.equal(new Set(records.map(e=>e.data.slice(0,7))).size,6)
+  assert.ok(records.every(e=>money.safeParse(e.valor).success && e.data<='2026-12-10'))
+})
+
+test('rotas financeiras autenticam, isolam usuários e rejeitam origem e corpo inválidos', async () => {
+  const secret = 'segredo-ficticio-exclusivo-para-testes'
+  const origin = 'http://localhost:5174'
+  const sessions = ['fb6c1da9-8ab0-4ca8-9a25-b27fbb14eed2','433b6010-35c6-49c2-bb9e-09196404cb40']
+  const auth = (id:number) => jwt.sign({sid:sessions[id-1]},secret,{
+    issuer:'portfolio-fintrack',audience:'fintrack-api',subject:String(id),expiresIn:'10m',
+  })
+  const store = { async sessionUser(sid:string) {
+    const index = sessions.indexOf(sid)
+    if (index>=0) return {id:index+1,nome:'Pessoa fictícia',email:'demo@example.test',papel:'usuario'}
+  } } as Store
+  const rows = new Map<number,typeof entry>()
+  const finance = {
+    async entries(user:number) { return {itens:[...rows.entries()].filter(([id])=>id===user).map(([,value])=>value)} },
+    async saveEntry(user:number,value:typeof entry,id?:number) {
+      if (id !== undefined && user!==id) throw new FinanceError(404,'Movimentação não encontrada.')
+      rows.set(user,value)
+    },
+    async deleteEntry(user:number,id:number) {
+      if (user!==id || !rows.delete(user)) throw new FinanceError(404,'Movimentação não encontrada.')
+    },
+    async transfer(user:number) {
+      if (user!==1) throw new FinanceError(404,'Conta não encontrada.')
+    },
+  } as unknown as FinanceStore
+
+  const client = request(createApp(store,{secret,origins:[origin],secureCookie:false,bcryptCost:4,finance}))
+  await client.get('/api/lancamentos').expect(401)
+  await client.post('/api/lancamentos').auth(auth(1),{type:'bearer'}).send(entry).expect(403)
+  await client.post('/api/lancamentos').set('Origin',origin).auth(auth(1),{type:'bearer'}).send({...entry,valor:10.01}).expect(400)
+  await client.post('/api/lancamentos').set('Origin',origin).auth(auth(1),{type:'bearer'}).send(entry).expect(201)
+  const page = await client.get('/api/lancamentos').auth(auth(2),{type:'bearer'}).expect(200)
+  assert.deepEqual(page.body.resultado[0].itens,[])
+  await client.put('/api/lancamentos/1').set('Origin',origin).auth(auth(2),{type:'bearer'}).send(entry).expect(404)
+  await client.delete('/api/lancamentos/1').set('Origin',origin).auth(auth(2),{type:'bearer'}).expect(404)
+  await client.post('/api/transferencias').set('Origin',origin).auth(auth(2),{type:'bearer'}).send(transfer).expect(404)
+  await client.post('/api/transferencias').set('Origin',origin).auth(auth(1),{type:'bearer'}).send(transfer).expect(201)
+  await client.put('/api/lancamentos/1').set('Origin',origin).auth(auth(1),{type:'bearer'}).send({...entry,valor:'12.01'}).expect(200)
+  await client.delete('/api/lancamentos/1').set('Origin',origin).auth(auth(1),{type:'bearer'}).expect(200)
+})

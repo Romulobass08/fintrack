@@ -1,0 +1,89 @@
+name: portfolio-fintrack
+services:
+  mysql:
+    image: mysql:8.4
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        install -d -m 0750 -o mysql -g mysql /run/fintrack-tls
+        install -m 0644 -o mysql -g mysql /tls-input/ca.pem /run/fintrack-tls/ca.pem
+        install -m 0644 -o mysql -g mysql /tls-input/server-cert.pem /run/fintrack-tls/server-cert.pem
+        install -m 0600 -o mysql -g mysql /tls-input/server-key.pem /run/fintrack-tls/server-key.pem
+        exec docker-entrypoint.sh mysqld --require-secure-transport=ON --ssl-ca=/run/fintrack-tls/ca.pem --ssl-cert=/run/fintrack-tls/server-cert.pem --ssl-key=/run/fintrack-tls/server-key.pem --tls-version=TLSv1.2,TLSv1.3
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:?DB_NAME obrigatorio}
+      MYSQL_USER: ${DB_USER:?DB_USER obrigatorio}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD obrigatorio}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD obrigatorio}
+    ports:
+      - "127.0.0.1:3308:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
+      - type: bind
+        source: ./certs/mysql
+        target: /tls-input
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "mysqladmin", "--protocol=TCP", "--host=localhost", "--ssl-mode=VERIFY_IDENTITY", "--ssl-ca=/run/fintrack-tls/ca.pem", "ping", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3001
+      DB_PROFILE: local
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_TLS_CA_FILE: /run/fintrack-db-ca.pem
+      DB_NAME: ${DB_NAME:?DB_NAME obrigatorio}
+      DB_USER: ${DB_USER:?DB_USER obrigatorio}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD obrigatorio}
+      WEB_ORIGIN: ${WEB_ORIGIN:?WEB_ORIGIN obrigatorio}
+      APP_ORIGIN: ${APP_ORIGIN:?APP_ORIGIN obrigatorio}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET obrigatorio}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3001:3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - type: bind
+        source: ./certs/mysql/ca.pem
+        target: /run/fintrack-db-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    develop:
+      watch:
+        - action: sync
+          path: ./api
+          target: /app/api
+        - action: rebuild
+          path: ./package-lock.json
+  web:
+    build: .
+    command: ["npm", "run", "dev:web", "--", "--host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:5174:5174"
+    develop:
+      watch:
+        - action: sync
+          path: ./web
+          target: /app/web
+          ignore: [dist/]
+        - action: rebuild
+          path: ./package-lock.json
+volumes:
+  mysql_data: {}

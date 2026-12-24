@@ -1,0 +1,34 @@
+services:
+  mysql:
+    image: mysql:8.4
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        install -d -m 0750 -o mysql -g mysql /run/fintrack-test-tls
+        install -m 0644 -o mysql -g mysql /tls-input/ca.pem /run/fintrack-test-tls/ca.pem
+        install -m 0644 -o mysql -g mysql /tls-input/server-cert.pem /run/fintrack-test-tls/server-cert.pem
+        install -m 0600 -o mysql -g mysql /tls-input/server-key.pem /run/fintrack-test-tls/server-key.pem
+        exec docker-entrypoint.sh mysqld --require-secure-transport=ON --ssl-ca=/run/fintrack-test-tls/ca.pem --ssl-cert=/run/fintrack-test-tls/server-cert.pem --ssl-key=/run/fintrack-test-tls/server-key.pem
+    environment:
+      MYSQL_DATABASE: fintrack_test
+      MYSQL_USER: fintrack_test
+      MYSQL_PASSWORD: ${FINTRACK_TEST_DB_PASSWORD:?Execute o script de integracao}
+      MYSQL_ROOT_PASSWORD: ${FINTRACK_TEST_ROOT_PASSWORD:?Execute o script de integracao}
+    ports:
+      - "127.0.0.1:3309:3306"
+    tmpfs:
+      - /var/lib/mysql:size=1g
+    volumes:
+      - ./database/migrations:/docker-entrypoint-initdb.d:ro
+      - type: bind
+        source: ./certs/mysql
+        target: /tls-input
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "mysqladmin", "--protocol=TCP", "--host=localhost", "--ssl-mode=VERIFY_IDENTITY", "--ssl-ca=/run/fintrack-test-tls/ca.pem", "ping", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20

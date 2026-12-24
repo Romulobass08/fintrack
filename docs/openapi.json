@@ -1,0 +1,1225 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FinTrack API",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3001/api"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Verificar API e banco",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          },
+          "503": {
+            "$ref": "#/components/responses/Indisponivel"
+          }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "summary": "Criar acesso",
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 12
+                  },
+                  "nome": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "email",
+                  "senha",
+                  "nome"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Autenticar e emitir o cookie de sessão",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 12
+                  }
+                },
+                "required": [
+                  "email",
+                  "senha"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "summary": "Renovar a sessão pelo cookie",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "refresh": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Encerrar sessão e limpar o cookie",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ]
+      }
+    },
+    "/me": {
+      "get": {
+        "summary": "Consultar perfil",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/admin": {
+      "get": {
+        "summary": "Verificar papel administrativo",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/contas": {
+      "get": {
+        "summary": "Listar contas próprias e saldos",
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                },
+                "example": {
+                  "status": true,
+                  "mensagem": "Operação realizada com sucesso",
+                  "resultado": [
+                    {
+                      "id": 1,
+                      "nome": "Carteira",
+                      "tipo": "carteira",
+                      "saldo": "150.50",
+                      "saldoInicial": "100.00"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Cadastrar conta",
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "corrente",
+                      "poupanca",
+                      "carteira",
+                      "investimento"
+                    ]
+                  },
+                  "saldoInicial": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,11})\\.\\d{2}$"
+                  }
+                },
+                "required": [
+                  "nome",
+                  "tipo",
+                  "saldoInicial"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/categorias": {
+      "get": {
+        "summary": "Listar categorias próprias",
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                },
+                "example": {
+                  "status": true,
+                  "mensagem": "Operação realizada com sucesso",
+                  "resultado": [
+                    {
+                      "id": 1,
+                      "nome": "Mercado",
+                      "tipo": "despesa"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Cadastrar categoria",
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string"
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "receita",
+                      "despesa"
+                    ]
+                  }
+                },
+                "required": [
+                  "nome",
+                  "tipo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lancamentos": {
+      "get": {
+        "summary": "Consultar movimentações em páginas de 15 itens",
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                },
+                "example": {
+                  "status": true,
+                  "mensagem": "Operação realizada com sucesso",
+                  "resultado": [
+                    {
+                      "itens": [],
+                      "total": 0,
+                      "pagina": 1,
+                      "porPagina": 15
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "inicio",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "fim",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "contaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "categoriaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "receita",
+                "despesa",
+                "transferencia"
+              ]
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "Cadastrar receita ou despesa",
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contaId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "descricao": {
+                    "type": "string"
+                  },
+                  "valor": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,11})\\.\\d{2}$"
+                  },
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "categoriaId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "receita",
+                      "despesa"
+                    ]
+                  }
+                },
+                "required": [
+                  "contaId",
+                  "descricao",
+                  "valor",
+                  "data",
+                  "categoriaId",
+                  "tipo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/lancamentos/{id}": {
+      "put": {
+        "summary": "Editar receita ou despesa",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contaId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "descricao": {
+                    "type": "string"
+                  },
+                  "valor": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,11})\\.\\d{2}$"
+                  },
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "categoriaId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "receita",
+                      "despesa"
+                    ]
+                  }
+                },
+                "required": [
+                  "contaId",
+                  "descricao",
+                  "valor",
+                  "data",
+                  "categoriaId",
+                  "tipo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Excluir movimentação",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ]
+      }
+    },
+    "/transferencias": {
+      "post": {
+        "summary": "Transferir entre contas próprias com referência de reenvio",
+        "responses": {
+          "201": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contaId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "descricao": {
+                    "type": "string"
+                  },
+                  "valor": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,11})\\.\\d{2}$"
+                  },
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "destinoId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "referencia": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "contaId",
+                  "descricao",
+                  "valor",
+                  "data",
+                  "destinoId",
+                  "referencia"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transferencias/{id}": {
+      "put": {
+        "summary": "Editar transferência",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Sucesso"
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Origem autorizada da interface."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contaId": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "descricao": {
+                    "type": "string"
+                  },
+                  "valor": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,11})\\.\\d{2}$"
+                  },
+                  "data": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "destinoId": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "contaId",
+                  "descricao",
+                  "valor",
+                  "data",
+                  "destinoId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dashboard": {
+      "get": {
+        "summary": "Consultar saldo, resultado, categorias e evolução mensal",
+        "responses": {
+          "200": {
+            "description": "Operação concluída",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                },
+                "example": {
+                  "status": true,
+                  "mensagem": "Operação realizada com sucesso",
+                  "resultado": [
+                    {
+                      "saldo": "100.00",
+                      "receitas": "0.00",
+                      "despesas": "0.00",
+                      "resultado": "0.00",
+                      "meses": [],
+                      "categorias": []
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/CorpoInvalido"
+          },
+          "401": {
+            "$ref": "#/components/responses/NaoAutenticado"
+          },
+          "403": {
+            "$ref": "#/components/responses/Proibido"
+          },
+          "404": {
+            "$ref": "#/components/responses/Ausente"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflito"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mes",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "refresh": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "fintrack_refresh"
+      }
+    },
+    "schemas": {
+      "Envelope": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "boolean"
+          },
+          "mensagem": {
+            "type": "string"
+          },
+          "resultado": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "required": [
+          "status",
+          "mensagem",
+          "resultado"
+        ]
+      }
+    },
+    "responses": {
+      "Sucesso": {
+        "description": "Operação concluída",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        }
+      },
+      "CorpoInvalido": {
+        "description": "Dados inválidos",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        }
+      },
+      "NaoAutenticado": {
+        "description": "Sessão inválida",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        }
+      },
+      "Proibido": {
+        "description": "Origem ou permissão insuficiente",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        }
+      },
+      "Ausente": {
+        "description": "Recurso não encontrado",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        }
+      },
+      "Conflito": {
+        "description": "Conflito de dados ou referência",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        }
+      },
+      "Indisponivel": {
+        "description": "Banco indisponível",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Envelope"
+            }
+          }
+        }
+      }
+    }
+  }
+}
