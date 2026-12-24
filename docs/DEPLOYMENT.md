@@ -6,22 +6,13 @@ Valide os planos e as cotas antes de configurar os provedores. Render Free é ap
 
 ## GitHub
 
-1. Prepare um repositório independente para o FinTrack. Confira a visibilidade autorizada antes de criar ou alterar o remoto.
-2. Antes de qualquer envio, revise tanto a árvore de arquivos quanto o histórico. Confira a exclusão de `.env`, `certs/`, `ACESSOS-TESTE.txt`, logs e artefatos de build. Versione `.env.example` e `package-lock.json`. Habilite a proteção contra envio de segredos quando disponível para o repositório.
+O proprietário confirmou a primeira publicação do código no repositório público, com branch principal `main`. Para atualizações, revise o commit e obtenha autorização antes do push. [Romulobass08/fintrack](https://github.com/Romulobass08/fintrack)
+
+1. Confira a conta autenticada no GitHub CLI, a branch e o remoto antes de enviar.
+2. Revise a árvore de arquivos e o histórico. Confira a exclusão de `.env`, `certs/`, `ACESSOS-TESTE.txt`, logs e artefatos de build. Versione `.env.example` e `package-lock.json`.
 3. Execute `npm ci`, `npm test` e `npm run build` antes de integrar a versão. Autorize separadamente a conexão do GitHub com os serviços de deploy e a publicação automática.
 
 [Importar código local](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github) · [Proteção contra envio de segredos](https://docs.github.com/en/code-security/concepts/secret-security/push-protection)
-
-O destino pretendido é `Romulobass08/fintrack`, público, com a branch principal `main`. Depois da autorização para publicar o código, execute na raiz do FinTrack. Confirme que o primeiro comando retorna `Romulobass08` e confira os arquivos do commit antes de criar o remoto.
-
-```powershell
-gh api --hostname github.com user --jq .login
-git ls-tree -r --name-only HEAD
-gh repo create Romulobass08/fintrack --public --source=. --remote=origin
-git push -u origin main
-```
-
-Se o remoto já existir, confira sua URL e visibilidade antes de vinculá-lo. A autorização para publicar código no GitHub é separada da autorização para publicar a demonstração.
 
 ## Licença dos gráficos
 
@@ -34,30 +25,13 @@ O FinTrack usa Chart.js e sua dependência `@kurkle/color`, ambos sob licença M
 3. Obtenha o hostname e a porta indicados no painel, o usuário com prefixo da instância quando exigido e o caminho da CA indicada. Nunca use o seed de desenvolvimento para carregar o banco remoto.
 4. Use o endpoint oficial sob `.tidbcloud.com`. Restrinja a lista de acesso às faixas de saída do serviço Render e, durante a migração, ao IP administrativo autorizado. Retire a permissão administrativa de rede após o uso. Confira as faixas associadas ao serviço no painel do Render. [Firewall TiDB Starter](https://docs.pingcap.com/tidbcloud/configure-serverless-firewall-rules-for-public-endpoints/?plan=starter) · [IPs de saída do Render](https://render.com/docs/outbound-ip-addresses)
 
-Em um ambiente de homologação autorizado e vazio, entre pelo cliente MySQL. Defina as variáveis de host, porta, usuário de migração, banco e CA apenas no terminal autorizado. O cliente solicita a senha de forma interativa.
-
-```powershell
-mysql.exe --ssl-mode=VERIFY_IDENTITY --ssl-ca="$env:DB_TLS_CA_FILE" --host="$env:DB_HOST" --port="$env:DB_PORT" --user="$env:DB_MIGRATION_USER" --password --database="$env:DB_NAME"
-```
-
-No cliente, confira a sessão e aplique os SQL em ordem, usando caminhos absolutos. Se `CHECK` estiver desativado, confirme a possibilidade de habilitá-lo na instância autorizada antes da migração 003. Essa configuração tem escopo global e exige autorização separada em instância compartilhada. Se a instância não aplicar a restrição, interrompa a publicação.
-
-```sql
-SHOW SESSION STATUS LIKE 'Ssl_cipher';
-SHOW GLOBAL VARIABLES LIKE 'tidb_enable_check_constraint';
-SHOW SESSION VARIABLES LIKE 'foreign_key_checks';
-SHOW SESSION VARIABLES LIKE 'tidb_txn_mode';
-SOURCE C:/Projetos/Portfolio2027/01-fintrack/database/migrations/001_autenticacao.sql;
-SOURCE C:/Projetos/Portfolio2027/01-fintrack/database/migrations/002_tokens_anteriores.sql;
-SOURCE C:/Projetos/Portfolio2027/01-fintrack/database/migrations/003_financas.sql;
-SHOW CREATE TABLE TblLancamento;
-```
-
-Teste em homologação a rejeição real de uma transferência com valor negativo ou conta de outro usuário, o reenvio concorrente com a mesma referência, transações pessimistas e a limpeza de sessões com `DELETE ... ORDER BY ... LIMIT`. Valide também o `UPDATE ... JOIN` de lançamentos e o `ON DUPLICATE KEY UPDATE` das transferências. Uma migração aceita pelo DDL não comprova a aplicação das restrições. [Restrições no TiDB Cloud](https://docs.pingcap.com/tidbcloud/constraints/) · [Transações pessimistas](https://docs.pingcap.com/tidbcloud/pessimistic-transaction/)
+O cluster Starter e o schema `fintrack` já existem. Use os comandos de uma linha no [roteiro de homologação](TIDB-HOMOLOGATION.md) quando houver autorização para cada etapa.
 
 ## Render
 
-1. Configure um Web Service Node.js e a versão 24. Use `npm ci --include=dev && npm run build` no build e `npm start` na inicialização. Use `/api/health` para o health check.
+Use o [roteiro de preparação do Render](RENDER.md) para a rotação obrigatória da senha exposta, o plano gratuito e os comandos PowerShell condicionados à autorização.
+
+1. Configure um Web Service Node.js e a versão 24. Use `npm ci --include=dev && npm run build:api` no build e `npm start` na inicialização. Use `/api/health` para o health check.
 2. Configure `HOST=0.0.0.0`, `NODE_ENV=production`, `COOKIE_SECURE=true`, um `JWT_SECRET` exclusivo e `DB_PROFILE=tidb`. Use as variáveis `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` e `DB_TLS_CA_FILE` com os dados do serviço autorizado. Mantenha a senha e o JWT nas variáveis protegidas. Em Linux, o caminho da CA pode apontar para o bundle do sistema quando incluir a raiz indicada.
 3. Configure `WEB_ORIGIN` como a origem HTTPS final da Vercel e `APP_ORIGIN` como a origem HTTPS do Render. Valide a cadeia de proxies antes de habilitar `TRUST_PROXY=true`, que confia em um salto. Verifique como o rate limit identifica clientes no caminho Vercel → Render. [Configuração de Web Services](https://render.com/docs/your-first-deploy)
 4. Mantenha `ALLOW_PUBLIC_REGISTRATION=false` e deploy automático desativado até concluir a homologação. O serviço precisa do endpoint TiDB oficial, HTTPS nas duas origens e cookie Secure para iniciar em produção. O CORS de produção permite a origem do frontend. Use apenas um salto de confiança se confirmar que o proxy mais próximo sobrescreve os cabeçalhos relevantes nas rotas direta e proxificada. [Proxies no Express](https://expressjs.com/en/security/proxies/)

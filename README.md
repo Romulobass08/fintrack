@@ -2,6 +2,8 @@
 
 FinTrack é uma aplicação de gestão financeira pessoal do Portfolio 2027. Permite organizar contas e categorias, acompanhar receitas e despesas e transferir valores entre contas sem alterar o patrimônio total.
 
+[Código-fonte no GitHub](https://github.com/Romulobass08/fintrack)
+
 ## Funcionalidades e tecnologias
 
 - Cadastro local, login e sessões com rotação de token.
@@ -69,6 +71,7 @@ A suíte de integração usa um contêiner MySQL 8.4 temporário com TLS na port
 - [Publicação no Vercel, Render e TiDB Cloud](docs/DEPLOYMENT.md)
 - [Revisão final e resultados de validação](docs/FINAL-REVIEW.md)
 - [Auditoria de prontidão](docs/PRE-DEPLOY.md)
+- [Homologação do TiDB Cloud](docs/TIDB-HOMOLOGATION.md)
 - [Diagnóstico](docs/TROUBLESHOOTING.md)
 - [Decisões técnicas](docs/TECHNICAL-DECISIONS.md)
 - [Guia de estudo](docs/STUDY-GUIDE.md)

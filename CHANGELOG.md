@@ -2,6 +2,10 @@
 
 ## Próxima versão
 
+- Homologação do TiDB Cloud registrada. Preparação da rotação de senha e do deploy da API no Render Free.
+
+- Roteiro e script de homologação do schema no TiDB Cloud Starter, com verificação TLS e preparação de uma conta exclusiva da API.
+
 - Movimentações ganham cartões nas telas até 800 px. Em telas maiores, os valores permanecem em uma linha e a rolagem horizontal fica na região da tabela.
 - O gráfico de despesas por categoria usa legenda compacta quando o espaço do gráfico é reduzido.
 

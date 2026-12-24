@@ -1,6 +1,6 @@
 # Auditoria de prontidão para publicação
 
-**Parecer.** A validação local final foi concluída. A publicação do código em `Romulobass08/fintrack` aguarda autorização. A hospedagem interativa depende das verificações abaixo.
+**Parecer.** A validação local, a publicação do código no GitHub e a homologação no TiDB Cloud foram confirmadas pelo proprietário. A hospedagem segue pendente. Antes de publicar a API, rotacione a senha exposta da conta de execução. [Repositório FinTrack](https://github.com/Romulobass08/fintrack) · [Roteiro do Render](RENDER.md)
 
 ## Evidências
 
@@ -14,10 +14,10 @@
 
 | Bloqueio | Condição para avançar |
 | --- | --- |
-| TiDB Cloud sem homologação | Em instância autorizada, comprovar TLS com identidade, listagem de rede, menor privilégio e aplicação das migrações. Confirmar `CHECK` ativo e executado, integridade das FKs, transações pessimistas, rollback e reenvio concorrente. |
+| Senha da conta de execução exposta | Rotacionar a senha de `fintrack_api` com autorização, confirmar a nova conexão TLS e conferir a lista de IPs para o serviço Render. |
 | Roteamento público sem verificação | Confirmar o caminho Vercel → Render com HTTPS, origem, cookie, renovação e ausência de cache. Validar limites por cliente e a cadeia de proxy, incluindo a rota direta ao Render, antes de confiar em endereços encaminhados. |
 | Acesso e dados de demonstração | Aprovar a forma de exposição e o público. A primeira publicação pode usar capturas e dados estáticos fictícios. Para acesso interativo, preparar dados independentes e contas com acesso restrito, com o cadastro público desativado até a política de admissão estar definida. |
-| Repositório remoto e orçamento | Autorizar a visibilidade, conferir os arquivos selecionados e o histórico, ativar proteção contra segredos quando disponível e verificar a elegibilidade dos planos sem cadastro de pagamento ou consumo excedente. |
+| Orçamento da hospedagem | Confirmar a elegibilidade dos planos sem cadastro de pagamento ou consumo excedente antes de autorizar o deploy. |
 
 ## Segurança e integridade revisadas
 
