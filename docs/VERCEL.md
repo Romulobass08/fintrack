@@ -34,7 +34,10 @@ Execute a partir da raiz do FinTrack, com Node.js 24 e dependências instaladas.
 .\scripts\Invoke-VercelFinTrack.ps1 -Etapa Vincular
 .\scripts\Invoke-VercelFinTrack.ps1 -Etapa Conferir
 .\scripts\Invoke-VercelFinTrack.ps1 -Etapa VerificarApi
+.\scripts\Invoke-VercelFinTrack.ps1 -Etapa InspecionarUpload
 ```
+
+`InspecionarUpload` executa `vercel deploy --dry --json`. Confira na lista `web/index.html`, `web/vite.config.ts` e os arquivos de `web/src`, além dos manifestos e da configuração da Vercel. A inspeção roda o coletor de arquivos da CLI localmente, sem enviar arquivos. As exceções de diretório no `.vercelignore` usam `!/web` e `!/web/src` sem barra final porque a CLI testa o caminho antes de entrar em cada diretório. [Inspeção sem deploy na CLI](https://vercel.com/docs/cli/deploy#dry-run)
 
 Se o domínio ainda não constar como verificado para produção, confira **Settings → Domains** no projeto existente. O script interrompe a publicação até a associação ser confirmada. As etapas acima não iniciam deploy. [CLI autenticada para consultas](https://vercel.com/docs/cli/api) · [Consulta de domínio](https://vercel.com/docs/rest-api/projects/get-a-project-domain)
 

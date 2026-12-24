@@ -3,15 +3,23 @@
 !/vercel.json
 !/package.json
 !/package-lock.json
-!/web/
+# O coletor da Vercel testa os diretorios antes de entrar neles.
+!/web
 /web/*
 !/web/index.html
 !/web/vite.config.ts
-!/web/src/
+!/web/src
 **/.env
 **/.env.*
+**/node_modules
+**/secrets
+**/certs
+**/certificates
+**/.vercel
 **/*.key
 **/*.pem
+**/*.crt
+**/*.cer
 **/*.p12
 **/*.pfx
 **/*.clixml

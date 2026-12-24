@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
-    [ValidateSet('ValidarLocal', 'Vincular', 'Conferir', 'VerificarApi', 'Publicar')]
+    [ValidateSet('ValidarLocal', 'Vincular', 'Conferir', 'VerificarApi', 'InspecionarUpload', 'Publicar')]
     [string]$Etapa = 'ValidarLocal',
     [switch]$ConfirmarDeploy
 )
@@ -65,6 +65,11 @@ try {
     $command = Get-Command vercel.cmd, vercel.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $command) { throw 'Vercel CLI fora do PATH. Use o terminal em que ela esta instalada e autenticada.' }
     $cli = $command.Source
+    if ($Etapa -eq 'InspecionarUpload') {
+        & $cli deploy --dry --json --scope $scope
+        if ($LASTEXITCODE -ne 0) { throw 'Falha na inspecao. Use uma Vercel CLI que ofereca deploy --dry.' }
+        return
+    }
     $project = Get-VercelJson "/v9/projects/${projectName}?slug=$scope"
     if ($project.name -cne $projectName -or $project.id -notmatch '^prj_[A-Za-z0-9]+$' -or $project.accountId -notmatch '^team_[A-Za-z0-9]+$') {
         throw 'O projeto existente nao corresponde ao destino esperado.'
