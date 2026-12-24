@@ -1,6 +1,10 @@
 # Publicação autorizada
 
-Este roteiro documenta comandos para uma execução futura autorizada. Antes de aplicá-lo, confira os [bloqueios da auditoria](PRE-DEPLOY.md).
+O FinTrack está publicado. Use este roteiro para futuras alterações autorizadas e consulte a [auditoria original](PRE-DEPLOY.md) para o histórico da primeira publicação.
+
+- [Frontend na Vercel](https://fintrack-romulobass08.vercel.app)
+- [Health check da API no Render](https://fintrack-api-q5jy.onrender.com/api/health)
+- [Provisionamento e checklist de produção](DEMO.md)
 
 Valide os planos e as cotas antes de configurar os provedores. Render Free é apropriado para demonstração e tem suspensão por inatividade e limites mensais. O Hobby da Vercel é para uso pessoal não comercial. O TiDB Cloud Starter limita a quantidade de instâncias gratuitas por organização e o consumo mensal. Use um banco dedicado em uma instância gratuita existente quando couber nas cotas, após autorização. [Render Free](https://render.com/docs/free), [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Planos TiDB Cloud](https://docs.pingcap.com/tidbcloud/select-cluster-tier/)
 
@@ -44,9 +48,7 @@ O projeto informado é `fintrack-romulobass08`, no plano Hobby da equipe `romulo
 
 - Valide HTTPS, cookie Secure, HttpOnly e SameSite Strict, ausência de cache nas rotas da API, login, renovação e logout em múltiplas abas. Confira a origem autorizada e os cabeçalhos através do rewrite e também no acesso direto ao Render.
 - Valide a política de scripts do frontend na Vercel e os cabeçalhos do Helmet na API. O bundle de gráficos pode ser servido na mesma origem do frontend. Teste a CSP em modo de relatório antes de aplicar uma política que possa bloquear estilos, fontes ou a API.
-- Revise a política de cadastro público. A resposta 409 atual informa se o e-mail já existe. Use dados fictícios independentes e contas com acesso limitado. Nenhum acesso administrativo do seed local deve ser publicado.
+- Mantenha o cadastro público bloqueado em produção. A demonstração usa uma conta comum somente leitura com dados fictícios independentes.
 - Valide limites por cliente através dos proxies. Os limites da API hoje são mantidos em memória por instância e reiniciam quando o processo reinicia. Limite a demonstração a um cenário compatível com o ambiente gratuito.
 
-### Dados fictícios para a primeira publicação
-
-Prefira uma apresentação pública com capturas ou dados estáticos fictícios, sem acesso de gravação. Para uma demonstração interativa futura, use um esquema isolado e uma versão de leitura ou contas individuais sem papel administrativo, distribuídas de forma privada. Prepare uma carga própria e revisada para a demonstração autorizada e defina como restaurar os dados. Mantenha o cadastro desligado enquanto não houver política de admissão, descarte e privacidade. O seed existente continua limitado a `development` e ao destino local `localhost:3308/fintrack_dev`.
+O seed de desenvolvimento continua limitado a `development` e ao destino `localhost:3308/fintrack_dev`. A carga da demonstração usa a rotina separada descrita no [roteiro da demo](DEMO.md).

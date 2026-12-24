@@ -15,9 +15,11 @@ O frontend usa React, TypeScript, Vite e Styled Components. A API usa Node.js 24
 
 ## Demonstração e capturas de tela
 
-A demonstração online ainda não foi publicada. Para explorar a aplicação agora, execute o ambiente local com os dados fictícios descritos abaixo.
+O frontend está publicado na Vercel e o proprietário confirmou o acesso pelo celular usando dados móveis. A API está publicada no Render e usa TiDB Cloud. A conta para recrutadores fica disponível após o provisionamento autorizado.
 
-As capturas do dashboard, da listagem de movimentações e da visualização móvel serão adicionadas aqui junto do link da demonstração.
+- [FinTrack na Vercel](https://fintrack-romulobass08.vercel.app)
+- [Health check da API no Render](https://fintrack-api-q5jy.onrender.com/api/health)
+- [Provisionamento e checklist da demonstração](docs/DEMO.md)
 
 ## Desenvolvimento local
 

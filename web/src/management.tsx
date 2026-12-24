@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { styled } from 'styled-components'
-import { errorMessage } from './auth.js'
+import { errorMessage, useAuth } from './auth.js'
 import { Actions, Button, Input, Modal } from './components.js'
 import { currency, dateLabel, Form, Heading, labels, moneyInput, Panel, Row, Select, Stack, Status, today,
   useQuery, useRequest, type Account, type Category, type Entry, type Page } from './finance.js'
@@ -49,6 +49,7 @@ const SmallButton = styled(Secondary)`font-size:.83rem; padding:5px 9px; white-s
 const FormPanel = styled(Panel)`margin-bottom:2px;`
 
 export function Catalog() {
+  const readOnly = useAuth().user?.somenteLeitura
   const [revision,setRevision] = useState(0)
   const [error,setError] = useState('')
   const [success,setSuccess] = useState('')
@@ -83,24 +84,24 @@ export function Catalog() {
     <Status error={error} />{success && <p role="status">{success}</p>}
     <Row style={{alignItems:'stretch'}}>
       <Sheet><h2>Contas e carteiras</h2>
-        <Form onSubmit={e=>void save(e,true)}>
+        {!readOnly && <Form onSubmit={e=>void save(e,true)}>
           <Input name="nome" label="Nome da conta" minLength={2} maxLength={80} required />
           <Select name="tipo" label="Tipo" required>
             {['corrente','poupanca','carteira','investimento'].map(type=><option key={type} value={type}>{labels[type]}</option>)}
           </Select>
           <Input name="saldo" label="Saldo inicial (R$)" inputMode="decimal" defaultValue="0,00" required />
           <Button disabled={busy}>Criar conta</Button>
-        </Form>
+        </Form>}
         <Status error={accounts.error} loading={!accounts.data} />
         {accounts.data?.length===0 && <p>Nenhuma conta cadastrada.</p>}
         {accounts.data && <ul>{accounts.data.map(a=><li key={a.id}><span>{a.nome} · {labels[a.tipo]}</span><strong>{currency(a.saldo)}</strong></li>)}</ul>}
       </Sheet>
       <Sheet><h2>Categorias</h2>
-        <Form onSubmit={e=>void save(e,false)}>
+        {!readOnly && <Form onSubmit={e=>void save(e,false)}>
           <Input name="nome" label="Nome da categoria" minLength={2} maxLength={80} required />
           <Select name="tipo" label="Tipo" required><option value="despesa">Despesa</option><option value="receita">Receita</option></Select>
           <Button disabled={busy}>Criar categoria</Button>
-        </Form>
+        </Form>}
         <Status error={categories.error} loading={!categories.data} />
         {categories.data?.length===0 && <p>Nenhuma categoria cadastrada.</p>}
         {categories.data && <ul>{categories.data.map(c=><li key={c.id}><span>{c.nome}</span><span>{labels[c.tipo]}</span></li>)}</ul>}
@@ -179,6 +180,7 @@ function EntryEditor({ entry, accounts, categories, onSaved, onClose }: {
 
 const emptyFilters = {inicio:'',fim:'',contaId:'',categoriaId:'',tipo:''}
 export function Entries() {
+  const readOnly = useAuth().user?.somenteLeitura
   const [revision,setRevision] = useState(0)
   const [filters,setFilters] = useState(emptyFilters)
   const [page,setPage] = useState(1)
@@ -219,8 +221,8 @@ export function Entries() {
   }
 
   return <Stack>
-    <Heading><div><h1>Movimentações</h1><p>Consulte, filtre e registre receitas, despesas e transferências.</p></div>
-      <Button disabled={!accounts.data?.length || !categories.data} onClick={()=>{setSuccess('');setEditor(null)}}>Nova movimentação</Button>
+    <Heading><div><h1>Movimentações</h1><p>{readOnly ? 'Consulte e filtre receitas, despesas e transferências.' : 'Consulte, filtre e registre receitas, despesas e transferências.'}</p></div>
+      {!readOnly && <Button disabled={!accounts.data?.length || !categories.data} onClick={()=>{setSuccess('');setEditor(null)}}>Nova movimentação</Button>}
     </Heading>
     <Status error={accounts.error || categories.error} />
     {accounts.data?.length===0 && <p>Cadastre uma conta para registrar movimentações.</p>}
@@ -250,12 +252,12 @@ export function Entries() {
       {data?.itens.length===0 && <p>Nenhuma movimentação para estes filtros.</p>}
       {data && data.itens.length>0 && <>
         <TableRegion tabIndex={0} role="region" aria-label="Tabela de movimentações">
-          <table><thead><tr>{['Descrição','Data','Conta','Categoria','Tipo','Valor','Ações'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
+          <table><thead><tr>{['Descrição','Data','Conta','Categoria','Tipo','Valor'].map(label=><th key={label} scope="col">{label}</th>)}{!readOnly && <th scope="col">Ações</th>}</tr></thead>
           <tbody>{data.itens.map(item=><tr key={item.id}>
             <td>{item.descricao}</td><td className="date">{dateLabel(item.data)}</td>
             <td>{item.conta}{item.destino && <><br />→ {item.destino}</>}</td><td>{item.categoria ?? '—'}</td>
             <td className="type">{labels[item.tipo]}</td><td className="amount">{currency(item.valor)}</td>
-            <td>{entryActions(item)}</td>
+            {!readOnly && <td>{entryActions(item)}</td>}
           </tr>)}</tbody></table>
         </TableRegion>
         <EntryCards aria-label="Movimentações">
@@ -264,7 +266,7 @@ export function Entries() {
             <p className="details">{labels[item.tipo]} · <time dateTime={item.data}>{dateLabel(item.data)}</time>
               {item.categoria && ' · '+item.categoria}</p>
             <p className="details">Conta: {item.conta}{item.destino && <><br />Destino: {item.destino}</>}</p>
-            {entryActions(item)}
+            {!readOnly && entryActions(item)}
           </li>)}
         </EntryCards>
         <Row style={{justifyContent:'space-between',marginTop:12}}>

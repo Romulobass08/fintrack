@@ -1,6 +1,6 @@
 # Frontend FinTrack na Vercel
 
-O proprietário confirmou o build local, o vínculo do projeto `fintrack-romulobass08` na equipe `romulo-13a4` (plano Hobby), o domínio `https://fintrack-romulobass08.vercel.app` e a saúde da API publicada em `https://fintrack-api-q5jy.onrender.com`. A publicação do frontend depende de autorização.
+O frontend está publicado em `https://fintrack-romulobass08.vercel.app`, no projeto `fintrack-romulobass08` da equipe `romulo-13a4`. O proprietário confirmou o acesso por dados móveis. A API está publicada em `https://fintrack-api-q5jy.onrender.com`. Novas publicações dependem de autorização.
 
 ## Configuração
 

@@ -58,7 +58,7 @@ const app = createApp(mysqlStore(pool), {
   trustProxy: env.TRUST_PROXY === 'true',
   origins: production ? [env.WEB_ORIGIN] : [new URL(env.WEB_ORIGIN).origin, new URL(env.APP_ORIGIN).origin],
   secureCookie: env.COOKIE_SECURE === 'true',
-  registrationEnabled: (env.ALLOW_PUBLIC_REGISTRATION ?? (production ? 'false' : 'true')) === 'true',
+  registrationEnabled: !production && env.ALLOW_PUBLIC_REGISTRATION !== 'false',
 })
 
 const server = app.listen(env.PORT, env.HOST, () => {

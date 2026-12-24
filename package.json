@@ -15,6 +15,7 @@
     "start": "node dist/api/server.js",
     "test": "tsx --test api/*.test.ts",
     "seed": "tsx scripts/seed.ts",
+    "seed:demo": "tsx scripts/seed-demo.ts",
     "migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {

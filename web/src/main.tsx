@@ -63,6 +63,7 @@ const Form = styled.form`
 `
 
 const Muted = styled.p`color: ${({ theme }) => theme.muted};`
+const showSignup = import.meta.env.MODE !== 'vercel'
 function SessionStatus() {
   const auth = useAuth()
   const [retrying, setRetrying] = useState(false)
@@ -132,7 +133,8 @@ function AccessForm({ signup = false }: { signup?: boolean }) {
           {signup && <Muted id="password-help">Use pelo menos 12 caracteres e até 72 bytes.</Muted>}
           <Button type="submit" disabled={busy}>{busy ? 'Aguarde…' : signup ? 'Criar conta' : 'Entrar'}</Button>
         </Form>
-        {signup ? <p>Já tem conta? <Link to="/login">Entrar</Link></p> : <p>Primeiro acesso? <Link to="/cadastro">Criar conta</Link></p>}
+        {signup && <p>Já tem conta? <Link to="/login">Entrar</Link></p>}
+        {!signup && showSignup && <p>Primeiro acesso? <Link to="/cadastro">Criar conta</Link></p>}
       </FormCard>
     </AuthLayout>
   )
@@ -208,7 +210,10 @@ function FinTrackLayout() {
         <Button onClick={()=>{setError('');setConfirm(true)}}>Sair</Button>
       </div>
     </Sidebar>
-    <Workspace><Outlet /></Workspace>
+    <Workspace>
+      {user?.somenteLeitura && <p>Conta de demonstração em modo somente leitura. Todos os dados são fictícios.</p>}
+      <Outlet />
+    </Workspace>
     {confirm && <Modal title="Encerrar sessão?" close={()=>{if (!busy) setConfirm(false)}}>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <Actions><Button disabled={busy} onClick={()=>setConfirm(false)}>Cancelar</Button>
@@ -228,7 +233,7 @@ function App() {
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route element={<PublicLayout />}>
         <Route path="/login" element={<AccessForm key="login" />} />
-        <Route path="/cadastro" element={<AccessForm key="signup" signup />} />
+        <Route path="/cadastro" element={showSignup ? <AccessForm key="signup" signup /> : <Navigate to="/login" replace />} />
         <Route path="*" element={<Card><h1>Página não encontrada</h1><Link to="/">Voltar ao início</Link></Card>} />
       </Route>
       <Route element={<ProtectedRoute />}>

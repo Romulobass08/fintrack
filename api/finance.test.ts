@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken'
 import request from 'supertest'
 import type { Pool } from 'mysql2/promise'
 import { createApp } from './app.js'
+import { demoEmail } from './demo-account.js'
 import { entryInput, filtersInput, money, transferInput } from './finance-input.js'
 import { FinanceError, financeStore, type FinanceStore } from './finance-store.js'
 import type { Store } from './store.js'
@@ -126,4 +127,29 @@ test('rotas financeiras autenticam, isolam usuários e rejeitam origem e corpo i
   await client.post('/api/transferencias').set('Origin',origin).auth(auth(1),{type:'bearer'}).send(transfer).expect(201)
   await client.put('/api/lancamentos/1').set('Origin',origin).auth(auth(1),{type:'bearer'}).send({...entry,valor:'12.01'}).expect(200)
   await client.delete('/api/lancamentos/1').set('Origin',origin).auth(auth(1),{type:'bearer'}).expect(200)
+})
+
+test('demo consulta dados próprios e recebe 403 em todas as rotas de escrita financeira', async () => {
+  const secret = 'segredo-ficticio-exclusivo-para-testes'
+  const origin = 'http://localhost:5174'
+  const sid = 'fb6c1da9-8ab0-4ca8-9a25-b27fbb14eed2'
+  const store = { async sessionUser() {
+    return { id: 7, nome: 'Demo', email: demoEmail, papel: 'usuario' }
+  } } as unknown as Store
+  const finance = { async entries(user: number) {
+    assert.equal(user, 7)
+    return { itens: [] }
+  } } as unknown as FinanceStore
+  const token = jwt.sign({ sid }, secret, { issuer: 'portfolio-fintrack', audience: 'fintrack-api', subject: '7' })
+  const client = request(createApp(store, { secret, origins: [origin], secureCookie: false, bcryptCost: 4, finance }))
+  const profile = await client.get('/api/me').auth(token, { type: 'bearer' }).expect(200)
+  assert.equal(profile.body.resultado[0].somenteLeitura, true)
+  await client.get('/api/lancamentos').auth(token, { type: 'bearer' }).expect(200)
+  await client.get('/api/admin').auth(token, { type: 'bearer' }).expect(403)
+  for (const [method, path] of [
+    ['post', '/contas'], ['post', '/categorias'], ['post', '/lancamentos'], ['put', '/lancamentos/1'],
+    ['delete', '/lancamentos/1'], ['post', '/transferencias'], ['put', '/transferencias/1'],
+  ] as const) {
+    await client[method]('/api' + path).set('Origin', origin).auth(token, { type: 'bearer' }).expect(403)
+  }
 })

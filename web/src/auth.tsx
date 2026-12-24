@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 
-type User = { id: number; nome: string; email: string; papel: 'usuario' | 'admin' }
+type User = { id: number; nome: string; email: string; papel: 'usuario' | 'admin'; somenteLeitura?: boolean }
 type Session = { usuario: User; accessToken: string }
 export type Envelope<T> = { status: boolean; mensagem: string; resultado: T[] }
 type Credentials = { email: string; senha: string }

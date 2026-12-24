@@ -12,6 +12,7 @@ import winston from 'winston'
 import { z, ZodError } from 'zod'
 import type { Store, User } from './store.js'
 import { diagnosticCode, diagnosticDetails } from './diagnostics.js'
+import { demoEmail } from './demo-account.js'
 
 const cookieName = 'fintrack_refresh'
 const cookieLifetime = 7 * 24 * 60 * 60 * 1000
@@ -109,6 +110,13 @@ export function createApp(store: Store, config: {
     }
   }
 
+  const financeWrite: RequestHandler = (_req, res, next) => {
+    if (res.locals.user.email === demoEmail) throw new HttpError(403, 'A conta de demonstração é somente leitura.')
+    next()
+  }
+
+  const publicUser = (user: User) => user.email === demoEmail ? { ...user, somenteLeitura: true } : user
+
   function sendSession(res: Response, user: User, id: string, refresh: string) {
     const accessToken = jwt.sign({ sid: id }, config.secret, {
       algorithm: 'HS256', subject: String(user.id), expiresIn: '10m',
@@ -116,7 +124,7 @@ export function createApp(store: Store, config: {
     })
     res.set('Cache-Control', 'no-store')
     res.cookie(cookieName, id + '.' + refresh, { ...cookieOptions, maxAge: cookieLifetime })
-    reply(res, 200, 'Sessão autenticada.', [{ usuario: user, accessToken }])
+    reply(res, 200, 'Sessão autenticada.', [{ usuario: publicUser(user), accessToken }])
   }
 
   app.get('/api/health', async (_req, res) => {
@@ -182,12 +190,12 @@ export function createApp(store: Store, config: {
 
   app.get('/api/me', authenticate, (_req, res) => {
     res.set('Cache-Control', 'no-store')
-    reply(res, 200, 'Perfil encontrado.', [res.locals.user])
+    reply(res, 200, 'Perfil encontrado.', [publicUser(res.locals.user)])
   })
   app.get('/api/admin', authenticate, authorize('admin'), (_req, res) => {
     reply(res, 200, 'Acesso administrativo autorizado.')
   })
-  if (config.finance) financeRoutes(app, authenticate, allowedOrigin, config.finance)
+  if (config.finance) financeRoutes(app, authenticate, allowedOrigin, financeWrite, config.finance)
   app.use((_req, res) => reply(res, 404, 'Rota não encontrada.'))
 
   const handleError: ErrorRequestHandler = (error, _req, res, _next) => {
