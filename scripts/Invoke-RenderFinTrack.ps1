@@ -9,7 +9,7 @@ param(
     [string]$UsuarioApi,
     [string]$WorkspaceId,
     [string]$OrigemWeb,
-    [string]$OrigemApi = 'https://fintrack-api.onrender.com',
+    [string]$OrigemApi = 'https://fintrack-api-q5jy.onrender.com',
     [switch]$ConfirmarRotacao,
     [switch]$ConfirmarDeploy
 )
@@ -21,6 +21,7 @@ $secretDir = Join-Path $root 'secrets'
 $vault = Join-Path $secretDir 'fintrack-render.clixml'
 $receipt = Join-Path $secretDir 'fintrack-render-rotation.txt'
 $serviceName = 'fintrack-api'
+$renderOriginPattern = '^https://[a-z0-9][a-z0-9-]*\.onrender\.com$'
 $servicesUrl = 'https://api.render.com/v1/services'
 $build = 'npm ci --include=dev && npm run build:api'
 
@@ -56,6 +57,16 @@ function Invoke-RenderRequest($Method, $Uri, $Headers, $Body) {
     }
 }
 
+function Get-AssignedOrigin($Service) {
+    $assigned = $Service.serviceDetails.url
+    if ($Service.name -cne $serviceName -or $Service.type -ne 'web_service' -or
+        $Service.serviceDetails.plan -ne 'free' -or $Service.serviceDetails.region -ne 'oregon' -or
+        $assigned -cnotmatch $renderOriginPattern) {
+        throw 'Servico, plano, regiao ou URL nao confirmados. Confira o painel antes de repetir.'
+    }
+    $assigned
+}
+
 if ($Etapa -eq 'Plano') {
     Write-Host "Plano: free | Regiao: oregon | Servico: $serviceName"
     Write-Host "Build: $build"
@@ -70,7 +81,7 @@ if ($Etapa -eq 'RotacionarSenha' -and -not $ConfirmarRotacao) {
 if ($Etapa -eq 'Publicar' -and -not $ConfirmarDeploy) {
     throw 'A criacao inicia o primeiro deploy e exige -ConfirmarDeploy.'
 }
-if ($Etapa -in @('Verificar', 'Publicar') -and $OrigemApi -cnotmatch '^https://[a-z0-9][a-z0-9-]*\.onrender\.com$') {
+if ($Etapa -in @('Verificar', 'Publicar') -and $OrigemApi -cnotmatch $renderOriginPattern) {
     throw 'Informe a origem HTTPS exata do servico Render, sem barra final.'
 }
 if ($Etapa -eq 'Verificar') {
@@ -144,9 +155,17 @@ $headers = @{ Authorization = 'Bearer ' + (Get-PlainSecret $apiKey) }
 $variables = $null
 $body = $null
 try {
-    $existing = Invoke-RenderRequest Get "${servicesUrl}?ownerId=$WorkspaceId&name=$serviceName" $headers $null
-    if (@($existing | Where-Object { $null -ne $_ }).Count -ne 0) {
-        throw 'O workspace ja possui servico com esse nome. Confira o painel antes de continuar.'
+    $existing = Invoke-RenderRequest Get "${servicesUrl}?ownerId=$WorkspaceId&name=$serviceName&includePreviews=false" $headers $null
+    $matchesByName = @(foreach ($entry in $existing) {
+        if ($entry.service.name -ceq $serviceName) { $entry.service }
+    })
+    if ($matchesByName.Count -gt 1) {
+        throw 'Mais de um servico encontrado. Confira o painel antes de continuar.'
+    }
+    if ($matchesByName.Count -eq 1) {
+        $assigned = Get-AssignedOrigin $matchesByName[0]
+        Write-Host "Servico existente em $assigned. Nenhuma criacao ou alteracao solicitada."
+        return
     }
     $variables = [ordered]@{
         NODE_ENV = 'production'; NODE_VERSION = '24.x'; HOST = '0.0.0.0'
@@ -166,10 +185,11 @@ try {
         }
     }
     $result = Invoke-RenderRequest Post $servicesUrl $headers $body
-    if ($result.service.serviceDetails.plan -ne 'free' -or $result.service.serviceDetails.url -cne $OrigemApi) {
-        throw 'O Render criou o servico, mas o plano ou a origem retornou diferente do esperado. Revise o painel antes de repetir.'
+    $assigned = Get-AssignedOrigin $result.service
+    Write-Host "Servico Free criado em $assigned. Primeiro deploy solicitado."
+    if ($assigned -cne $OrigemApi) {
+        Write-Warning "O Render atribuiu $assigned. Alinhe APP_ORIGIN e o proxy da Vercel com essa URL antes de publicar o frontend."
     }
-    Write-Host 'Servico Free criado e primeiro deploy solicitado. Confira o painel e execute Verificar.'
 } finally {
     $headers.Clear()
     if ($variables) { $variables.Clear() }

@@ -38,26 +38,7 @@ Use o [roteiro de preparação do Render](RENDER.md) para a rotação obrigatór
 
 ## Vercel
 
-Configure a raiz no repositório FinTrack, framework Vite, build `npm run build`, saída `web/dist` e `VITE_API_URL=/api`. No deploy autorizado, adicione o `vercel.json` abaixo e substitua a origem de exemplo pela URL HTTPS do Render. O proxy preserva a mesma origem do navegador para o cookie Strict. O segundo rewrite atende links diretos do React Router. [Rewrites](https://vercel.com/docs/routing/rewrites), [Vite SPA](https://vercel.com/docs/frameworks/frontend/vite)
-
-```json
-{
-  "rewrites": [
-    { "source": "/api/:path*", "destination": "https://render-fintrack.example/api/:path*" },
-    { "source": "/:path*", "destination": "/index.html" }
-  ]
-}
-```
-
-No deploy autorizado, vincule o projeto pelo painel ou pela CLI já instalada. Mantenha deploys automáticos desativados até fechar os bloqueios. O primeiro comando vincula o diretório e o segundo solicita o valor da variável `/api`.
-
-```powershell
-vercel link
-vercel env add VITE_API_URL production
-vercel --prod
-```
-
-Faça o teste de sessão em um ambiente autorizado antes de usar `--prod`. Confira o encaminhamento de Origin e Set-Cookie e a ausência de cache nas rotas autenticadas. As origens de preview requerem configuração separada e não devem receber acesso ao banco da demonstração por padrão.
+O projeto informado é `fintrack-romulobass08`, no plano Hobby da equipe `romulo-13a4`. Use o [roteiro da Vercel](VERCEL.md) para conferir o vínculo, o domínio e a API antes da publicação autorizada. A configuração está em `vercel.json` e o frontend de produção usa o proxy `/api` sem variáveis de ambiente da aplicação.
 
 ## Segurança da demonstração
 

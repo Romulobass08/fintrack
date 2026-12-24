@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "scripts": {
     "dev:api": "tsx watch api/server.ts",
     "dev:web": "vite web",
     "build": "tsc --noEmit && tsc -p tsconfig.api.json && vite build web",
     "build:api": "tsc -p tsconfig.api.json",
+    "build:web": "vite build web --mode vercel",
     "start": "node dist/api/server.js",
     "test": "tsx --test api/*.test.ts",
     "seed": "tsx scripts/seed.ts",
