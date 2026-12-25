@@ -19,8 +19,11 @@ async function provision() {
   const [confirmation, target, input] = args
   const createOperator = confirmation === '--confirmar-criacao-operador' && input === '--stdin'
   const diagnose = confirmation === '--diagnosticar-permissoes' && input === '--stdin'
+  const inspectAccount = confirmation === '--diagnosticar-conta' && input === '--stdin'
+  const repair = confirmation === '--confirmar-reparo-demo' && input === '--stdin'
   if ((args.length !== 2 && !(args.length === 3 && input === '--stdin'))
-      || (!createOperator && !diagnose && confirmation !== '--confirmar-producao') || !target?.endsWith('.tidbcloud.com')) {
+      || (!createOperator && !diagnose && !inspectAccount && !repair && confirmation !== '--confirmar-producao')
+      || !target?.endsWith('.tidbcloud.com')) {
     throw new Error('Confirme a operação e informe o hostname oficial do TiDB Cloud.')
   }
 
@@ -28,17 +31,56 @@ async function provision() {
   const db = databaseEnv.safeParse(env)
   if (env.NODE_ENV !== 'production' || !db.success || db.data.DB_PROFILE !== 'tidb'
       || db.data.DB_NAME !== 'fintrack' || db.data.DB_HOST !== target
-      || !(createOperator ? /^[a-z0-9-]+\.root$/i : /^[a-z0-9-]+\.fintrack_(?:api|demo)$/i).test(db.data.DB_USER)) {
+      || !((createOperator || repair) ? /^[a-z0-9-]+\.root$/i : /^[a-z0-9-]+\.fintrack_(?:api|demo)$/i).test(db.data.DB_USER)) {
     throw new Error('O destino ou o usuário configurado não corresponde ao FinTrack em produção.')
   }
   const password = env.DEMO_PASSWORD
-  if (!createOperator && !diagnose && (typeof password !== 'string' || password.length < 16 || Buffer.byteLength(password) > 72
+  if (!createOperator && !diagnose && (!inspectAccount || password !== undefined) &&
+      (typeof password !== 'string' || password.length < 16 || Buffer.byteLength(password) > 72
       || password.startsWith('<') || password === env.DB_PASSWORD)) {
     throw new Error('Configure uma senha exclusiva da demonstração, com pelo menos 16 caracteres e até 72 bytes.')
   }
 
   const connection = await createConnection(databaseOptions(db.data))
   try {
+    if (inspectAccount || repair) {
+      if (repair) await connection.beginTransaction()
+      const lock = repair ? ' FOR UPDATE' : ''
+      const [[existing]] = await connection.execute<RowDataPacket[]>(
+        'SELECT id, nome, papel, ativo, senhaHash FROM TblUsuario WHERE email = ?' + lock, [demoEmail],
+      )
+      if (!existing) {
+        console.log('Conta demonstrativa ausente. Execute o provisionamento existente antes de validar o login.')
+        if (repair) throw new Error()
+        return
+      }
+      const knownDemo = existing.nome === demoName && existing.papel === 'usuario'
+      const hashValid = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(existing.senhaHash)
+      const matches = typeof password === 'string' && hashValid ? await bcrypt.compare(password, existing.senhaHash) : null
+      const [[data]] = await connection.execute<RowDataPacket[]>(`
+        SELECT (SELECT COUNT(*) FROM TblConta WHERE usuarioId=?) contas,
+          (SELECT COUNT(*) FROM TblCategoria WHERE usuarioId=?) categorias,
+          (SELECT COUNT(*) FROM TblLancamento WHERE usuarioId=?) movimentos`,
+      [existing.id, existing.id, existing.id])
+      console.log(JSON.stringify({
+        existe: true, identidadeDemo: knownDemo, ativo: Boolean(existing.ativo), hashValido: hashValid,
+        senhaDoCofreConfere: matches, contas: Number(data.contas), categorias: Number(data.categorias),
+        movimentos: Number(data.movimentos),
+      }))
+      if (repair) {
+        if (!knownDemo || !Number(data.contas) || !Number(data.categorias) || !Number(data.movimentos)) throw new Error()
+        if (!matches || !existing.ativo) {
+          const hash = matches ? existing.senhaHash : await bcrypt.hash(password, 12)
+          await connection.execute('UPDATE TblUsuario SET senhaHash=?, ativo=TRUE WHERE id=? AND email=?', [hash, existing.id, demoEmail])
+          await connection.execute(
+            'UPDATE TblSessao SET revogadaEm=CURRENT_TIMESTAMP WHERE usuarioId=? AND revogadaEm IS NULL', [existing.id],
+          )
+        }
+        await connection.commit()
+        console.log('Conta demonstrativa conferida no banco. Valide o login pela aplicação publicada.')
+      }
+      return
+    }
     if (createOperator) {
       const operator = `${db.data.DB_USER.split('.')[0]}.fintrack_demo`
       if (typeof env.OPERATOR_PASSWORD !== 'string' || !/^[a-f0-9]{64}$/.test(env.OPERATOR_PASSWORD)) {

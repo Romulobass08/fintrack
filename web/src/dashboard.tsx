@@ -3,8 +3,10 @@ import type { Chart as ChartInstance, ChartConfiguration, ChartConfigurationCust
 import { styled } from 'styled-components'
 import { Input } from './components.js'
 import { currency, Heading, Panel, Row, Stack, Status, today, useQuery } from './finance.js'
+import { useAuth } from './auth.js'
 
 type DashboardData = {
+  mesReferencia:string;
   saldo:string; receitas:string; despesas:string; resultado:string;
   meses:{ mes:string; receitas:string; despesas:string; resultado:string }[];
   categorias:{ categoria:string; valor:string }[];
@@ -80,8 +82,9 @@ const plotOptions = { responsive:true, maintainAspectRatio:false, locale:'pt-BR'
 const axisCurrency = new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL', notation:'compact' })
 
 export function Dashboard() {
-  const [month,setMonth] = useState(today().slice(0,7))
-  const {data,error} = useQuery<DashboardData>('/dashboard?mes='+month)
+  const { user } = useAuth()
+  const [month,setMonth] = useState(user?.somenteLeitura ? '' : today().slice(0,7))
+  const {data,error} = useQuery<DashboardData>(month ? '/dashboard?mes='+month : '/dashboard')
   const current = data?.[0]
   const monthly = current?.meses ?? []
   const categories = current?.categorias ?? []
@@ -123,7 +126,7 @@ export function Dashboard() {
   }
   return <Stack>
     <Heading><div><h1>Visão geral</h1><p>Acompanhe seu saldo e o resultado do mês.</p></div>
-      <Input label="Mês de referência" type="month" min="2000-01" max="2099-12" value={month}
+      <Input label="Mês de referência" type="month" min="2000-01" max="2099-12" value={month || current?.mesReferencia || ''}
         onChange={event=>{ if (/^20\d{2}-\d{2}$/.test(event.target.value)) setMonth(event.target.value) }} />
     </Heading>
     <Status error={error} loading={!current} />

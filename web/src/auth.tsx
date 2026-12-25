@@ -25,6 +25,7 @@ type Auth = {
   restoreError: string | null
   restore: () => Promise<void>
   login: (data: Credentials) => Promise<void>
+  loginDemo: () => Promise<void>
   register: (data: Credentials & { nome: string }) => Promise<void>
   logout: () => Promise<void>
   accessToken: string | null
@@ -40,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const pending = useRef<Promise<void> | null>(null)
   const active = useRef(false)
 
-  async function updateSession(path: 'login' | 'refresh', data?: Credentials) {
+  async function updateSession(path: 'login' | 'refresh' | 'demo', data?: Credentials) {
     try {
       const response = await api.post<Envelope<Session>>('/auth/' + path, data)
       const session = response.data.resultado[0]
@@ -52,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(profile.data.resultado[0])
       setRestoreError(null)
     } catch (error) {
-      if (path === 'login') throw error
+      if (path !== 'refresh') throw error
       active.current = false
       setAccessToken(null)
       setUser(null)
@@ -96,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user, loading, restoreError, restore, logout, accessToken,
       invalidate: () => { active.current = false; setAccessToken(null); setUser(null) },
       login: data => updateSession('login', data),
+      loginDemo: () => updateSession('demo'),
       register: async data => { await api.post('/auth/register', data) },
     }}>
       {children}

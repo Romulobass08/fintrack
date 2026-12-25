@@ -192,3 +192,31 @@ test('demo consulta dados próprios e recebe 403 em todas as rotas de escrita fi
     await client[method]('/api' + path).set('Origin', origin).auth(token, { type: 'bearer' }).expect(403)
   }
 })
+
+test('acesso direto exige origem autorizada e conta fictícia ativa sem papel administrativo', async () => {
+  const origin = 'http://localhost:5174'
+  const account = { id: 7, nome: 'Demo', email: demoEmail, papel: 'usuario' as 'usuario' | 'admin', ativo: true }
+  let sessions = 0
+  const store = {
+    async findAccount(email: string) { assert.equal(email, demoEmail); return account },
+    async createSession(_sid: string, userId: number) { assert.equal(userId, account.id); sessions++ },
+    async sessionUser() { return account },
+  } as unknown as Store
+  const config = { secret: 'segredo-ficticio-exclusivo-para-testes', origins: [origin], secureCookie: true, bcryptCost: 4 }
+  const client = request(createApp(store, { ...config, demoEnabled: true }))
+  const disabled = request(createApp(store, config))
+  await disabled.post('/api/auth/demo').set('Origin', origin).expect(503)
+  await client.post('/api/auth/demo').expect(403)
+  account.papel = 'admin'
+  await client.post('/api/auth/demo').set('Origin', origin).expect(503)
+  account.papel = 'usuario'
+  account.ativo = false
+  await client.post('/api/auth/demo').set('Origin', origin).expect(503)
+  assert.equal(sessions, 0)
+  account.ativo = true
+  const login = await client.post('/api/auth/demo').set('Origin', origin).send({ email: 'outro@example.test' }).expect(200)
+  assert.equal(login.body.resultado[0].usuario.email, demoEmail)
+  assert.equal(login.body.resultado[0].usuario.somenteLeitura, true)
+  assert.match(login.headers['set-cookie'][0], /HttpOnly; Secure; SameSite=Strict/)
+  assert.equal(sessions, 1)
+})

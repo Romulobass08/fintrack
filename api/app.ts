@@ -51,7 +51,7 @@ function readCookie(value: unknown) {
 
 export function createApp(store: Store, config: {
   secret: string; origins: string[]; secureCookie: boolean; bcryptCost?: number; finance?: FinanceStore; trustProxy?: boolean;
-  registrationEnabled?: boolean
+  registrationEnabled?: boolean; demoEnabled?: boolean
 }) {
   const app = express()
   if (config.trustProxy) app.set('trust proxy', 1)
@@ -105,7 +105,7 @@ export function createApp(store: Store, config: {
 
   function authorize(role: User['papel']): RequestHandler {
     return (_req, res, next) => {
-      if (res.locals.user.papel !== role) throw new HttpError(403, 'Permissão insuficiente.')
+      if (res.locals.user.email === demoEmail || res.locals.user.papel !== role) throw new HttpError(403, 'Permissão insuficiente.')
       next()
     }
   }
@@ -127,6 +127,15 @@ export function createApp(store: Store, config: {
     reply(res, 200, 'Sessão autenticada.', [{ usuario: publicUser(user), accessToken }])
   }
 
+  async function openSession(res: Response, userId: number) {
+    const id = randomUUID()
+    const refresh = randomBytes(32).toString('hex')
+    await store.createSession(id, userId, tokenHash(refresh))
+    const user = await store.sessionUser(id)
+    if (!user) throw invalidSession()
+    sendSession(res, user, id, refresh)
+  }
+
   app.get('/api/health', async (_req, res) => {
     try {
       await store.health()
@@ -143,6 +152,7 @@ export function createApp(store: Store, config: {
   app.post('/api/auth/register', allowedOrigin, authLimiter, async (req, res) => {
     if (config.registrationEnabled === false) throw new HttpError(403, 'O cadastro público está desativado.')
     const data = registerInput.parse(req.body)
+    if (data.email === demoEmail) throw new HttpError(403, 'E-mail reservado para a demonstração.')
     res.locals.operation = 'cadastro.bcrypt'
     const hash = await bcrypt.hash(data.senha, cost)
     res.locals.operation = 'cadastro.mysql'
@@ -162,12 +172,18 @@ export function createApp(store: Store, config: {
     const account = await store.findAccount(data.email)
     const matches = await bcrypt.compare(data.senha, account?.ativo ? account.senhaHash : dummyHash)
     if (!account?.ativo || !matches) throw new HttpError(401, 'E-mail ou senha inválidos.')
-    const id = randomUUID()
-    const refresh = randomBytes(32).toString('hex')
-    await store.createSession(id, account.id, tokenHash(refresh))
-    const user = await store.sessionUser(id)
-    if (!user) throw invalidSession()
-    sendSession(res, user, id, refresh)
+    await openSession(res, account.id)
+  })
+
+  app.get('/api/auth/demo', async (_req, res) => {
+    const account = config.demoEnabled ? await store.findAccount(demoEmail) : undefined
+    reply(res, 200, 'Disponibilidade da demonstração.', [{ disponivel: Boolean(account?.ativo) && account?.papel === 'usuario' }])
+  })
+
+  app.post('/api/auth/demo', allowedOrigin, authLimiter, async (_req, res) => {
+    const account = config.demoEnabled ? await store.findAccount(demoEmail) : undefined
+    if (!account?.ativo || account.papel !== 'usuario') throw new HttpError(503, 'Demonstração indisponível no momento.')
+    await openSession(res, account.id)
   })
 
   app.post('/api/auth/refresh', allowedOrigin, async (req, res) => {

@@ -1,5 +1,10 @@
 # FinTrack
 
+## Demonstração pública
+
+Abra o [site publicado](https://fintrack-romulobass08.vercel.app/login) e escolha **Experimentar demonstração**. O botão cria uma sessão individual sem exigir cadastro ou senha. A demonstração oferece dados financeiros fictícios da conta reservada, com bloqueio de escrita e administração.
+
+
 FinTrack é uma aplicação de gestão financeira pessoal do Portfolio 2027. Permite organizar contas e categorias, acompanhar receitas e despesas e transferir valores entre contas sem alterar o patrimônio total.
 
 [Código-fonte no GitHub](https://github.com/Romulobass08/fintrack)
@@ -16,6 +21,8 @@ O frontend usa React, TypeScript, Vite e Styled Components. A API usa Node.js 24
 ## Demonstração e capturas de tela
 
 O frontend está publicado na Vercel e o proprietário confirmou o acesso pelo celular usando dados móveis. A API está publicada no Render e usa TiDB Cloud. A conta para recrutadores fica disponível após o provisionamento autorizado.
+
+Na versão com o acesso direto habilitado, use **Experimentar demonstração** na tela de login. O dashboard abre no mês mais recente com movimentações da conta fictícia. A demonstração permite consultar dados e aplicar filtros em modo somente leitura.
 
 - [FinTrack na Vercel](https://fintrack-romulobass08.vercel.app)
 - [Health check da API no Render](https://fintrack-api-q5jy.onrender.com/api/health)

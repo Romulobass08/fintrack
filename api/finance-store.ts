@@ -7,6 +7,12 @@ export class FinanceError extends Error {
 
 export function financeStore(pool: Pool) {
   return {
+    async latestEntryMonth(user: number) {
+      const [[latest]] = await pool.execute<RowDataPacket[]>(`
+        SELECT DATE_FORMAT(data, '%Y-%m') AS mes FROM TblLancamento
+        WHERE usuarioId=? AND excluido=FALSE ORDER BY data DESC, id DESC LIMIT 1`, [user])
+      return latest?.mes as string | undefined
+    },
     async accounts(user: number) {
       const [rows] = await pool.execute<RowDataPacket[]>(`
         SELECT c.id,c.nome,c.tipo,c.saldoInicial,

@@ -19,6 +19,7 @@ const config = z.object({
   TRUST_PROXY: z.enum(['true', 'false']).default('false'),
   COOKIE_SECURE: z.enum(['true', 'false']).default('true'),
   ALLOW_PUBLIC_REGISTRATION: z.enum(['true', 'false']).optional(),
+  DEMO_ENABLED: z.enum(['true', 'false']).optional(),
   JWT_SECRET: z.string().refine(value => Buffer.byteLength(value) >= 32 && !value.startsWith('<')),
 }).safeParse(process.env)
 const dbConfig = databaseEnv.safeParse(process.env)
@@ -59,6 +60,7 @@ const app = createApp(mysqlStore(pool), {
   origins: production ? [env.WEB_ORIGIN] : [new URL(env.WEB_ORIGIN).origin, new URL(env.APP_ORIGIN).origin],
   secureCookie: env.COOKIE_SECURE === 'true',
   registrationEnabled: !production && env.ALLOW_PUBLIC_REGISTRATION !== 'false',
+  demoEnabled: (env.DEMO_ENABLED ?? (production ? 'true' : 'false')) === 'true',
 })
 
 const server = app.listen(env.PORT, env.HOST, () => {

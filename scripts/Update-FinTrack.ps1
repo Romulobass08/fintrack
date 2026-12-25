@@ -1,10 +1,11 @@
 #Requires -Version 5.1
 [CmdletBinding()]
 param(
-    [ValidateSet('ConferirGit', 'AtualizarBackend', 'ValidarBackend', 'AtualizarFrontend', 'ValidarFrontend', 'ProvisionarDemo', 'DiagnosticarPermissoesDemo', 'CriarOperadorDemo')]
+    [ValidateSet('ConferirGit', 'AtualizarBackend', 'ValidarBackend', 'AtualizarFrontend', 'ValidarFrontend', 'ProvisionarDemo', 'DiagnosticarPermissoesDemo', 'CriarOperadorDemo', 'DiagnosticarContaDemo', 'RepararContaDemo')]
     [string]$Etapa = 'ConferirGit',
     [ValidatePattern('^[a-f0-9]{40}$')][string]$Commit,
     [ValidatePattern('^srv-[a-z0-9]+$')][string]$ServicoRender,
+    [Security.SecureString]$ChaveRender,
     [switch]$ConfirmarProducao
 )
 
@@ -60,21 +61,24 @@ try {
     }
     # Alteracoes neste roteiro e no runbook podem ser revisadas separadamente do codigo publicado.
     $changes = @(git status --porcelain --untracked-files=all -- . ':!scripts/Update-FinTrack.ps1' ':!scripts/seed-demo.ts' ':!docs/DEMO.md')
-    if ($LASTEXITCODE -ne 0 -or $changes.Count) { throw 'Existem alteracoes locais fora do roteiro operacional. Revise git status.' }
+    if ($LASTEXITCODE -ne 0 -or ($changes.Count -and $Etapa -notin @('DiagnosticarContaDemo','RepararContaDemo'))) {
+        throw 'Existem alteracoes locais fora do roteiro operacional. Revise git status.'
+    }
     if ($Commit -and $headCommit -cne $Commit) { throw 'O HEAD nao corresponde ao commit informado.' }
     git merge-base --is-ancestor 8bc1c57fb6d74ff207925211a37551fb25366c3c HEAD
     if ($LASTEXITCODE -ne 0) { throw 'O commit local precisa incluir a protecao da conta demo.' }
     Write-Host "Git conferido: $branch $headCommit"
     if ($Etapa -eq 'ConferirGit') { return }
-    if ($Etapa -in @('ProvisionarDemo', 'DiagnosticarPermissoesDemo', 'CriarOperadorDemo') -and -not $Commit) { $Commit = $headCommit }
+    $demoStages = @('ProvisionarDemo','DiagnosticarPermissoesDemo','CriarOperadorDemo','DiagnosticarContaDemo','RepararContaDemo')
+    if ($Etapa -in $demoStages -and -not $Commit) { $Commit = $headCommit }
     if (-not $Commit) { throw 'Informe o SHA completo com -Commit.' }
-    if ($Etapa -in @('AtualizarBackend', 'AtualizarFrontend', 'ProvisionarDemo', 'CriarOperadorDemo') -and -not $ConfirmarProducao) {
+    if ($Etapa -in @('AtualizarBackend', 'AtualizarFrontend', 'ProvisionarDemo', 'CriarOperadorDemo', 'RepararContaDemo') -and -not $ConfirmarProducao) {
         throw 'A etapa exige -ConfirmarProducao.'
     }
     if ($Etapa -eq 'ValidarFrontend') { Assert-Frontend; return }
 
     if (-not $ServicoRender) { throw 'Informe o ID do servico existente com -ServicoRender.' }
-    $token = Read-Host 'Chave da API do Render' -AsSecureString
+    $token = if ($ChaveRender) { $ChaveRender.Copy() } else { Read-Host 'Chave da API do Render' -AsSecureString }
     $headers = @{ Authorization = 'Bearer ' + [Net.NetworkCredential]::new('', $token).Password }
     $serviceUrl = "https://api.render.com/v1/services/$ServicoRender"
     $deployUrl = "$serviceUrl/deploys"
@@ -113,7 +117,7 @@ try {
     if ($Etapa -eq 'AtualizarFrontend') {
         & "$PSScriptRoot/Invoke-VercelFinTrack.ps1" -Etapa Publicar -ConfirmarDeploy
     }
-    if ($Etapa -in @('ProvisionarDemo', 'DiagnosticarPermissoesDemo', 'CriarOperadorDemo')) {
+    if ($Etapa -in $demoStages) {
         Assert-Frontend
         $ca = 'C:\Projetos\Certificados\TiDB\isrgrootx1.pem'
         $vault = 'secrets/fintrack-render.clixml'
@@ -135,8 +139,11 @@ try {
         $prefix = ($settings.User -split '\.')[0]
         $createOperator = $Etapa -eq 'CriarOperadorDemo'
         $diagnose = $Etapa -eq 'DiagnosticarPermissoesDemo'
+        $inspectAccount = $Etapa -eq 'DiagnosticarContaDemo'
+        $repair = $Etapa -eq 'RepararContaDemo'
         $secretPath = if ($createOperator) { $operatorVault } else { $demoVault }
-        if (-not $diagnose -and -not (Test-Path -LiteralPath $secretPath)) {
+        if ($repair -and -not (Test-Path -LiteralPath $demoVault)) { throw 'Cofre existente da senha demo necessario para reparo.' }
+        if (-not ($diagnose -or $inspectAccount -or $repair) -and -not (Test-Path -LiteralPath $secretPath)) {
             $bytes = New-Object byte[] 32
             $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
             try {
@@ -158,7 +165,8 @@ try {
         $savedEncoding = $OutputEncoding
         try {
             $mode = '--diagnosticar-permissoes'
-            if (-not $diagnose) {
+            if ($inspectAccount) { $mode = '--diagnosticar-conta' }
+            if (-not $diagnose -and (Test-Path -LiteralPath $secretPath)) {
                 $demo = Import-Clixml -LiteralPath $secretPath
                 if ($demo.HostName -cne $settings.HostName -or $demo.Port -ne $settings.Port `
                     -or $demo.Password -isnot [Security.SecureString]) { throw 'Cofre da demo divergente do destino.' }
@@ -169,6 +177,15 @@ try {
                     $inputData.DB_PASSWORD = $root.GetNetworkCredential().Password
                     $inputData.OPERATOR_PASSWORD = [Net.NetworkCredential]::new('', $demo.Password).Password
                     $mode = '--confirmar-criacao-operador'
+                } elseif ($repair) {
+                    $root = Get-Credential -UserName "$prefix.root" -Message 'Reparo exclusivo da conta ficticia FinTrack.'
+                    if (-not $root -or $root.UserName -cne "$prefix.root") { throw 'Conta root do mesmo TiDB obrigatoria nesta etapa.' }
+                    $inputData.DB_USER = $root.UserName
+                    $inputData.DB_PASSWORD = $root.GetNetworkCredential().Password
+                    $inputData.DEMO_PASSWORD = [Net.NetworkCredential]::new('', $demo.Password).Password
+                    $mode = '--confirmar-reparo-demo'
+                } elseif ($inspectAccount) {
+                    $inputData.DEMO_PASSWORD = [Net.NetworkCredential]::new('', $demo.Password).Password
                 } else {
                     $inputData.DEMO_PASSWORD = [Net.NetworkCredential]::new('', $demo.Password).Password
                     if (Test-Path -LiteralPath $operatorVault) {

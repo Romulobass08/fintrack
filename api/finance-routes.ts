@@ -2,6 +2,7 @@ import type { Express, RequestHandler, Response } from 'express'
 import { accountInput, categoryInput, entryInput, filtersInput, monthInput, resourceId, transferEditInput, transferInput } from './finance-input.js'
 import type { FinanceStore } from './finance-store.js'
 import type { User } from './store.js'
+import { demoEmail } from './demo-account.js'
 
 export function financeRoutes(app: Express, authenticate: RequestHandler, origin: RequestHandler, financeWrite: RequestHandler, store: FinanceStore) {
   const owner = (res: Response) => (res.locals.user as User).id
@@ -43,7 +44,12 @@ export function financeRoutes(app: Express, authenticate: RequestHandler, origin
     send(res, [])
   })
   app.get('/api/dashboard', authenticate, async (req, res) => {
+    if ((res.locals.user as User).email === demoEmail && Object.keys(req.query).length === 0) {
+      const mes = await store.latestEntryMonth(owner(res)) ?? new Date().toISOString().slice(0, 7)
+      send(res, [{ ...await store.dashboard(owner(res), mes), mesReferencia: mes }])
+      return
+    }
     const { mes } = monthInput.parse(req.query)
-    send(res, [await store.dashboard(owner(res), mes)])
+    send(res, [{ ...await store.dashboard(owner(res), mes), mesReferencia: mes }])
   })
 }

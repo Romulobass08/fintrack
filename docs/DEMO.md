@@ -1,5 +1,11 @@
 # Demonstração para recrutadores
 
+O acesso direto desta versão usa o botão **Experimentar demonstração** na tela de login. O botão aparece quando `DEMO_ENABLED=true` no backend e a conta fictícia reservada está ativa no papel `usuario`. O servidor cria uma sessão para essa conta, com acesso aos dados fictícios em modo somente leitura. O formulário tradicional continua disponível para a senha resguardada pelo operador.
+
+Com o SHA protegido confirmado no Render, a etapa `DiagnosticarContaDemo` identifica a presença da conta, o estado ativo, o papel esperado, a compatibilidade da senha do cofre e as quantidades de contas, categorias e movimentos. Se a conta reservada já contém as três coleções fictícias, `RepararContaDemo -ConfirmarProducao` pode reaplicar em transação o hash da senha do cofre, reativar a conta e revogar as sessões anteriores quando houver alteração. A etapa exige a conta administrativa do mesmo TiDB e não altera concessões. Para uma conta ausente, use o provisionador existente.
+
+Depois do diagnóstico ou reparo, rode o auxiliar `00-fullstack-starter/scripts/Test-PortfolioDemo.ps1` com `-OrigemWeb https://fintrack-romulobass08.vercel.app -OrigemApi https://fintrack-api-q5jy.onrender.com -Email demo@fintrack.example.test -Papel usuario -SomenteLeitura`. Acrescente `-AcessoDireto` somente depois de publicar e habilitar o botão. Abra o dashboard publicado para verificar os dados, os filtros e as restrições de escrita.
+
 - [Frontend na Vercel](https://fintrack-romulobass08.vercel.app)
 - [Health check pelo proxy da Vercel](https://fintrack-romulobass08.vercel.app/api/health)
 - [Health check direto no Render](https://fintrack-api-q5jy.onrender.com/api/health)

@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { styled, ThemeProvider } from 'styled-components'
-import { AuthProvider, errorMessage, useAuth } from './auth.js'
+import { api, AuthProvider, errorMessage, useAuth, type Envelope } from './auth.js'
 import { Actions, Button, ErrorMessage, Input, Loading, Modal } from './components.js'
 import { GlobalStyle, theme } from './theme.js'
 import { Dashboard } from './dashboard.js'
@@ -86,6 +86,15 @@ function AccessForm({ signup = false }: { signup?: boolean }) {
   const location = useLocation()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [demoAvailable, setDemoAvailable] = useState(false)
+  useEffect(() => {
+    if (signup) return
+    const controller = new AbortController()
+    void api.get<Envelope<{ disponivel: boolean }>>('/auth/demo', { signal: controller.signal })
+      .then(response => setDemoAvailable(response.data.resultado[0]?.disponivel === true))
+      .catch(() => { if (!controller.signal.aborted) setDemoAvailable(false) })
+    return () => controller.abort()
+  }, [signup])
   if (auth.loading) return <SessionStatus />
   if (auth.user) return <Navigate to="/dashboard" replace />
 
@@ -115,6 +124,20 @@ function AccessForm({ signup = false }: { signup?: boolean }) {
     }
   }
 
+  async function enterDemo() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await auth.loginDemo()
+      navigate('/dashboard', { replace: true })
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <AuthLayout>
       <Intro as="aside">
@@ -133,6 +156,9 @@ function AccessForm({ signup = false }: { signup?: boolean }) {
           {signup && <Muted id="password-help">Use pelo menos 12 caracteres e até 72 bytes.</Muted>}
           <Button type="submit" disabled={busy}>{busy ? 'Aguarde…' : signup ? 'Criar conta' : 'Entrar'}</Button>
         </Form>
+        {!signup && demoAvailable && (
+          <Button type="button" disabled={busy} onClick={() => void enterDemo()}>Experimentar demonstração</Button>
+        )}
         {signup && <p>Já tem conta? <Link to="/login">Entrar</Link></p>}
         {!signup && showSignup && <p>Primeiro acesso? <Link to="/cadastro">Criar conta</Link></p>}
       </FormCard>
