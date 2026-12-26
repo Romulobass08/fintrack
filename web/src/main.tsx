@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { DemoAccess } from './DemoAccess.js'
+import { isTemporaryReadError } from './demo-read.js'
+import { useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { styled, ThemeProvider } from 'styled-components'
-import { api, AuthProvider, errorMessage, useAuth, type Envelope } from './auth.js'
+import { api, AuthProvider, errorMessage, useAuth } from './auth.js'
 import { Actions, Button, ErrorMessage, Input, Loading, Modal } from './components.js'
 import { GlobalStyle, theme } from './theme.js'
 import { Dashboard } from './dashboard.js'
@@ -86,21 +88,12 @@ function AccessForm({ signup = false }: { signup?: boolean }) {
   const location = useLocation()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [demoAvailable, setDemoAvailable] = useState(false)
-  useEffect(() => {
-    if (signup) return
-    const controller = new AbortController()
-    void api.get<Envelope<{ disponivel: boolean }>>('/auth/demo', { signal: controller.signal })
-      .then(response => setDemoAvailable(response.data.resultado[0]?.disponivel === true))
-      .catch(() => { if (!controller.signal.aborted) setDemoAvailable(false) })
-    return () => controller.abort()
-  }, [signup])
-  if (auth.loading) return <SessionStatus />
+  const [demoRetry, setDemoRetry] = useState(0)
   if (auth.user) return <Navigate to="/dashboard" replace />
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || auth.loading) return
     const fields = new FormData(event.currentTarget)
     const credentials = { email: String(fields.get('email')), senha: String(fields.get('senha')) }
     if (new TextEncoder().encode(credentials.senha).length > 72) {
@@ -125,14 +118,15 @@ function AccessForm({ signup = false }: { signup?: boolean }) {
   }
 
   async function enterDemo() {
-    if (busy) return
+    if (busy || auth.loading) return
     setBusy(true)
     setError('')
     try {
       await auth.loginDemo()
       navigate('/dashboard', { replace: true })
     } catch (failure) {
-      setError(errorMessage(failure))
+      if (isTemporaryReadError(failure)) setDemoRetry(value => value + 1)
+      else setError(errorMessage(failure))
     } finally {
       setBusy(false)
     }
@@ -147,18 +141,16 @@ function AccessForm({ signup = false }: { signup?: boolean }) {
       <FormCard>
         <h1>{signup ? 'Criar conta' : 'Entrar'}</h1>
         {!signup && location.state?.registered && <p role="status">Conta criada. Entre para continuar.</p>}
-        {(error || auth.restoreError) && <ErrorMessage>{error || auth.restoreError}</ErrorMessage>}
+        {error && <ErrorMessage>{error}</ErrorMessage>}
         <Form onSubmit={submit} aria-busy={busy}>
           {signup && <Input label="Nome" name="nome" autoComplete="name" minLength={2} maxLength={100} required />}
           <Input label="E-mail" name="email" type="email" autoComplete="email" maxLength={254} required />
           <Input label="Senha" name="senha" type="password" autoComplete={signup ? 'new-password' : 'current-password'}
             minLength={12} maxLength={72} required aria-describedby={signup ? 'password-help' : undefined} />
           {signup && <Muted id="password-help">Use pelo menos 12 caracteres e até 72 bytes.</Muted>}
-          <Button type="submit" disabled={busy}>{busy ? 'Aguarde…' : signup ? 'Criar conta' : 'Entrar'}</Button>
+          <Button type="submit" disabled={busy || auth.loading}>{busy ? 'Aguarde…' : signup ? 'Criar conta' : 'Entrar'}</Button>
         </Form>
-        {!signup && demoAvailable && (
-          <Button type="button" disabled={busy} onClick={() => void enterDemo()}>Experimentar demonstração</Button>
-        )}
+        {!signup && <DemoAccess api={api} Button={Button} disabled={busy || auth.loading} enter={enterDemo} recover={demoRetry} />}
         {signup && <p>Já tem conta? <Link to="/login">Entrar</Link></p>}
         {!signup && showSignup && <p>Primeiro acesso? <Link to="/cadastro">Criar conta</Link></p>}
       </FormCard>
@@ -256,7 +248,7 @@ function App() {
   return <ThemeProvider theme={theme}>
     <GlobalStyle />
     <BrowserRouter><AuthProvider><Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/" element={<Navigate to="/login" replace />} />
       <Route element={<PublicLayout />}>
         <Route path="/login" element={<AccessForm key="login" />} />
         <Route path="/cadastro" element={showSignup ? <AccessForm key="signup" signup /> : <Navigate to="/login" replace />} />

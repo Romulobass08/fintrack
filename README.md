@@ -84,3 +84,7 @@ A suíte de integração usa um contêiner MySQL 8.4 temporário com TLS na port
 - [Diagnóstico](docs/TROUBLESHOOTING.md)
 - [Decisões técnicas](docs/TECHNICAL-DECISIONS.md)
 - [Guia de estudo](docs/STUDY-GUIDE.md)
+
+## Primeiro acesso à demonstração
+
+O botão fica visível enquanto a disponibilidade é consultada e é habilitado quando a API confirma a conta fictícia. A leitura de disponibilidade tenta novamente após falhas transitórias, sem exigir atualização da página. Se as tentativas terminarem, use **Tentar novamente**. O login e as operações financeiras mantêm as validações no servidor.
